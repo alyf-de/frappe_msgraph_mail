@@ -4,5 +4,5 @@
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
-execute:from frappe_msgraph_mail.install import make_custom_fields; make_custom_fields() # 2026-10-25
+execute:from frappe_msgraph_mail.install import make_custom_fields; make_custom_fields() # 2026-10-25 #2
 execute:from frappe_msgraph_mail.install import make_property_setters; make_property_setters() # 2026-10-25 #2

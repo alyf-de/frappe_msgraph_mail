@@ -197,7 +197,10 @@ after_install = "frappe_msgraph_mail.install.after_install"
 # ------------------------------
 #
 # Specify custom mixins to extend the standard doctype controller.
-extend_doctype_class = {"Email Account": ["frappe_msgraph_mail.email_account.GraphEmailAccountMixin"]}
+extend_doctype_class = {
+	"Email Account": ["frappe_msgraph_mail.email_account.GraphEmailAccountMixin"],
+	"Email Queue": ["frappe_msgraph_mail.email_queue.GraphEmailQueueMixin"],
+}
 
 # Overriding Methods
 # ------------------------------
