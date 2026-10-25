@@ -96,7 +96,7 @@ doctype_js = {"Email Account": "public/js/email_account.js"}
 # ------------
 
 # before_install = "frappe_msgraph_mail.install.before_install"
-# after_install = "frappe_msgraph_mail.install.after_install"
+after_install = "frappe_msgraph_mail.install.after_install"
 
 # Uninstallation
 # ------------
