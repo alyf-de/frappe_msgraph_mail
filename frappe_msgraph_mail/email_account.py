@@ -7,6 +7,22 @@ from frappe.utils import validate_email_address
 
 
 class GraphEmailAccountMixin:
+	def validate(self):
+		if self.enable_outgoing and self.get("msgraph_transport") == "Microsoft Graph":
+			self.auth_method = "OAuth"
+			self._validate_graph_oauth(self)
+		return super().validate()
+
+	def validate_smtp_conn(self):
+		if self.get("msgraph_transport") == "Microsoft Graph":
+			return self._validate_graph_oauth(self)
+		return super().validate_smtp_conn()
+
+	def get_smtp_server(self):
+		if self.get("msgraph_transport") == "Microsoft Graph":
+			frappe.throw(_("Microsoft Graph does not use an SMTP server."))
+		return super().get_smtp_server()
+
 	@frappe.whitelist(methods=["POST"])
 	def send_graph_test_email(self, recipient: str, subject: str, message: str):
 		frappe.only_for("System Manager")
@@ -51,10 +67,15 @@ class GraphEmailAccountMixin:
 		return {"status": "accepted"}
 
 	def _validate_graph_test_account(self, account):
+		if getattr(account, "msgraph_transport", None) != "Microsoft Graph" or not account.enable_outgoing:
+			frappe.throw(_("Enable Outgoing and select Microsoft Graph before sending a Graph test email."))
+		self._validate_graph_oauth(account)
+
+	def _validate_graph_oauth(self, account):
 		if account.auth_method != "OAuth" or not account.connected_app:
 			frappe.throw(_("Select OAuth and a Microsoft Graph Connected App on the Email Account."))
 		if not account.backend_app_flow and not account.connected_user:
-			frappe.throw(_("Select the Connected User before sending a Graph test email."))
+			frappe.throw(_("Select the Connected User for OAuth authentication."))
 
 	def _validate_graph_test_address(self, address):
 		address = (address or "").strip()
