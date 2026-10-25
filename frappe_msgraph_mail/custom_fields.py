@@ -3,12 +3,21 @@ def get_custom_fields():
 		"Email Account": [
 			{
 				"fieldname": "msgraph_transport",
-				"label": "Outgoing Transport",
+				"label": "Mail Transport",
 				"fieldtype": "Select",
 				"options": "SMTP\nMicrosoft Graph",
 				"default": "SMTP",
 				"insert_after": "enable_outgoing",
-				"depends_on": "enable_outgoing",
+				"depends_on": "eval:doc.enable_outgoing || doc.enable_incoming",
+			},
+			{
+				"fieldname": "msgraph_incoming_cursor",
+				"label": "Graph Incoming Sync Cursor",
+				"fieldtype": "Long Text",
+				"insert_after": "last_received_at",
+				"hidden": 1,
+				"read_only": 1,
+				"no_copy": 1,
 			},
 		],
 		"Email Queue": [

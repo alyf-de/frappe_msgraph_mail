@@ -205,9 +205,11 @@ extend_doctype_class = {
 # Overriding Methods
 # ------------------------------
 #
-# override_whitelisted_methods = {
-# 	"frappe.desk.doctype.event.event.get_events": "frappe_msgraph_mail.event.get_events"
-# }
+override_whitelisted_methods = {
+	"frappe.email.doctype.email_account.email_account.pull_emails": (
+		"frappe_msgraph_mail.overrides.email_account.pull_emails"
+	),
+}
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
