@@ -52,7 +52,10 @@ app_license = "mit"
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {"Email Account": "public/js/email_account.js"}
+doctype_js = {
+	"Email Account": "public/js/email_account.js",
+	"Unhandled Email": "public/js/unhandled_email.js",
+}
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_kanban_js = {"doctype" : "public/js/doctype_kanban.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -198,6 +201,7 @@ after_install = "frappe_msgraph_mail.install.after_install"
 #
 # Specify custom mixins to extend the standard doctype controller.
 extend_doctype_class = {
+	"Unhandled Email": ["frappe_msgraph_mail.overrides.unhandled_email.GraphUnhandledEmailMixin"],
 	"Email Account": ["frappe_msgraph_mail.overrides.email_account.GraphEmailAccountMixin"],
 	"Email Queue": ["frappe_msgraph_mail.overrides.email_queue.GraphEmailQueueMixin"],
 }

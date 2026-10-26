@@ -37,7 +37,9 @@ class GraphMailClient:
 			)
 		except requests.RequestException:
 			raise GraphMailError(
-				_("The Graph request failed. Check Sent Items before retrying; the email may have been accepted."),
+				_(
+					"The Graph request failed. Check Sent Items before retrying; the email may have been accepted."
+				),
 				uncertain=True,
 			) from None
 
@@ -65,7 +67,9 @@ class GraphMailClient:
 
 		if state.get("version") != 1 or not state.get("url"):
 			raise GraphMailError(
-				_("Unsupported Graph synchronization cursor. Clear Graph Incoming Sync Cursor and pull again.")
+				_(
+					"Unsupported Graph synchronization cursor. Clear Graph Incoming Sync Cursor and pull again."
+				)
 			)
 
 		url = state["url"]
@@ -84,13 +88,13 @@ class GraphMailClient:
 
 			messages.append(
 				{
-					"raw_message": self._get_mime(message_id),
+					"id": message_id,
 					"seen_status": "SEEN" if item.get("isRead") else "UNSEEN",
 				}
 			)
 		return messages
 
-	def _get_mime(self, message_id: str) -> bytes:
+	def get_mime(self, message_id: str) -> bytes:
 		url = f"{self.mailbox_url}/messages/{quote(message_id, safe='')}/$value"
 		return self._get(url, headers={"Accept": "message/rfc822"}).content
 
@@ -141,7 +145,9 @@ class GraphMailClient:
 		messages = {
 			401: _("Graph rejected the OAuth token (401). Authorize the Email Account again."),
 			403: _("Graph denied access (403). Check {0} permission and mailbox access.").format(permission),
-			410: _("The Graph synchronization cursor has expired. Clear Graph Incoming Sync Cursor and pull again."),
+			410: _(
+				"The Graph synchronization cursor has expired. Clear Graph Incoming Sync Cursor and pull again."
+			),
 			429: _("Graph rate limit reached (429). Wait before trying again."),
 		}
 		return messages.get(status_code)

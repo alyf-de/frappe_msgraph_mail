@@ -1,10 +1,9 @@
 import frappe
 from frappe import _
 from frappe.email.doctype.email_account.email_account import pull_from_email_account
-from frappe.email.receive import InboundMail
 from frappe.utils.background_jobs import enqueue, get_jobs
 
-from frappe_msgraph_mail.graph import GraphMailClient
+from frappe_msgraph_mail.receive import GraphMailReceiver
 
 
 class GraphEmailAccountMixin:
@@ -28,7 +27,7 @@ class GraphEmailAccountMixin:
 
 	def get_incoming_server(self, in_receive=False, email_sync_rule="UNSEEN"):
 		if self._uses_graph_for_incoming():
-			# Email Account.validate() checks this before Graph get_inbound_mails() takes over.
+			# Email Account.validate() checks this before Graph receive() takes over.
 			return None
 		return super().get_incoming_server(in_receive, email_sync_rule)
 
@@ -36,23 +35,7 @@ class GraphEmailAccountMixin:
 		if not self._uses_graph_for_incoming():
 			return super().receive()
 
-		self._msgraph_pending_cursor = None
-		result = super().receive()
-		if self._msgraph_pending_cursor:
-			self.db_set("msgraph_incoming_cursor", self._msgraph_pending_cursor, update_modified=False)
-		return result
-
-	def get_inbound_mails(self) -> list[InboundMail]:
-		if not self._uses_graph_for_incoming():
-			return super().get_inbound_mails()
-
-		messages, cursor = GraphMailClient(self).get_incoming_messages(self.msgraph_incoming_cursor)
-		self._msgraph_pending_cursor = cursor
-		return [
-			InboundMail(message["raw_message"], self, uid=-1, seen_status=message["seen_status"])
-			for message in messages
-			if self.email_sync_option != "UNSEEN" or message["seen_status"] != "SEEN"
-		]
+		return GraphMailReceiver(self).receive()
 
 	def _validate_graph_oauth(self, account):
 		if account.auth_method != "OAuth" or not account.connected_app:
