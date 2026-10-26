@@ -1,11 +1,17 @@
 import json
+from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
 import frappe
 from frappe.tests import UnitTestCase
 
-from frappe_msgraph_mail.graph.client import INBOX_DELTA_URL_SUFFIX, PULL_BATCH_SIZE, GraphMailClient
+from frappe_msgraph_mail.graph.client import (
+	INBOX_DELTA_URL_SUFFIX,
+	PULL_BATCH_SIZE,
+	GraphMailClient,
+	GraphMailError,
+)
 
 
 class TestGraphMailClient(UnitTestCase):
@@ -13,6 +19,29 @@ class TestGraphMailClient(UnitTestCase):
 		self.account = Mock(email_id="sender@example.com", initial_sync_count="100", email_sync_option="ALL")
 		self.account.get_access_token.return_value = "access-token"
 		self.get = self.enterContext(patch("frappe_msgraph_mail.graph.client.requests.get"))
+
+	def test_send_preserves_retry_after_for_queue_scheduling(self):
+		for value, expected in (("120", 120), ("0", 1), ("-1", None), ("invalid", None), (None, None)):
+			with self.subTest(value=value):
+				response = Mock(status_code=429, headers={"Retry-After": value})
+				with patch("frappe_msgraph_mail.graph.client.requests.post", return_value=response) as post:
+					with self.assertRaises(GraphMailError) as caught:
+						GraphMailClient(self.account).send(b"MIME")
+				self.assertEqual(caught.exception.retry_after, expected)
+				self.assertEqual(caught.exception.status_code, 429)
+				self.assertFalse(caught.exception.uncertain)
+				post.assert_called_once()
+
+	def test_retry_after_supports_http_date(self):
+		response = Mock(status_code=429, headers={"Retry-After": "Mon, 26 Oct 2026 12:02:00 GMT"})
+		with (
+			patch("frappe_msgraph_mail.graph.client.requests.post", return_value=response),
+			patch("frappe_msgraph_mail.graph.client.datetime") as clock,
+		):
+			clock.now.return_value = datetime(2026, 10, 26, 12, tzinfo=UTC)
+			with self.assertRaises(GraphMailError) as caught:
+				GraphMailClient(self.account).send(b"MIME")
+		self.assertEqual(caught.exception.retry_after, 120)
 
 	def test_initial_limit_survives_pages_and_client_restarts(self):
 		self.account.initial_sync_count = "2"

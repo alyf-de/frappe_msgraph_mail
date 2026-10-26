@@ -1,6 +1,8 @@
 import base64
 import json
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from math import ceil
 from urllib.parse import quote, unquote, urlencode, urlparse
 
 import frappe
@@ -14,10 +16,11 @@ REQUEST_TIMEOUT = (10, 30)
 
 
 class GraphMailError(frappe.ValidationError):
-	def __init__(self, message, uncertain=False, status_code=None):
+	def __init__(self, message, uncertain=False, status_code=None, retry_after=None):
 		super().__init__(message)
 		self.uncertain = uncertain
 		self.status_code = status_code
+		self.retry_after = retry_after
 
 
 class GraphMailClient:
@@ -183,7 +186,26 @@ class GraphMailClient:
 		message = self._error_message(response.status_code, permission) or _(
 			"Graph request failed (HTTP {0})."
 		).format(response.status_code)
-		raise GraphMailError(message, uncertain=uncertain, status_code=response.status_code)
+		raise GraphMailError(
+			message,
+			uncertain=uncertain,
+			status_code=response.status_code,
+			retry_after=self._retry_after(response) if response.status_code == 429 else None,
+		)
+
+	def _retry_after(self, response: requests.Response) -> int | None:
+		value = response.headers.get("Retry-After")
+		if not value:
+			return None
+		try:
+			seconds = int(value)
+			return max(1, seconds) if seconds >= 0 else None
+		except ValueError:
+			try:
+				retry_at = parsedate_to_datetime(value)
+				return max(1, ceil((retry_at - datetime.now(UTC)).total_seconds()))
+			except (TypeError, ValueError, OverflowError):
+				return None
 
 	def _validate_graph_url(self, url: str):
 		parsed = urlparse(url)

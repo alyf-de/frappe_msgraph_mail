@@ -5,8 +5,10 @@ from email.utils import getaddresses, parseaddr
 import frappe
 from frappe import _
 from frappe.email.doctype.email_queue.email_queue import SendMailContext
+from frappe.utils import get_datetime, now_datetime
 
 from frappe_msgraph_mail.graph.client import GraphMailClient, GraphMailError
+from frappe_msgraph_mail.graph.throttle import GraphMailThrottle
 
 
 class GraphEmailQueueMixin:
@@ -25,6 +27,11 @@ class GraphEmailQueueMixin:
 			frappe.throw(_("Check Sent Items and clear Graph Delivery Uncertain before retrying this email."))
 		if self.status == "Sending" or (not self.can_send_now() and not force_send):
 			return
+		if self.send_after and get_datetime(self.send_after) > now_datetime():
+			return
+		if retry_at := GraphMailThrottle(account.email_id).retry_at():
+			self._defer_graph_send(retry_at)
+			return
 
 		with GraphSendMailContext(self) as context:
 			context.email_account_doc = account
@@ -34,6 +41,8 @@ class GraphEmailQueueMixin:
 				message = self._build_graph_message(context, recipients)
 				if not frappe.in_test or frappe.flags.testing_email:
 					client = client or GraphMailClient(account)
+					if context.defer_if_throttled():
+						return
 					self._send_graph_message(client, message)
 				else:
 					frappe.flags.sent_mail = message
@@ -43,6 +52,14 @@ class GraphEmailQueueMixin:
 				context.sent_to_atleast_one_recipient = True
 				self.msgraph_delivery_uncertain = 0
 				self.update_db(msgraph_delivery_uncertain=0, commit=True)
+
+	def _defer_graph_send(self, retry_at, error=None):
+		self.update_status(
+			status="Partially Sent" if any(row.is_mail_sent() for row in self.recipients) else "Not Sent",
+			send_after=retry_at,
+			error=error,
+			commit=True,
+		)
 
 	def _graph_recipient_batches(self):
 		recipients = [row for row in self.recipients if not row.is_mail_sent()]
@@ -85,6 +102,14 @@ class GraphEmailQueueMixin:
 
 
 class GraphSendMailContext(SendMailContext):
+	def __enter__(self):
+		self.deferred_until = None
+		return super().__enter__()
+
+	def defer_if_throttled(self):
+		self.deferred_until = GraphMailThrottle(self.email_account_doc.email_id).retry_at()
+		return bool(self.deferred_until)
+
 	def get_receivers_str(self):
 		if self.queue_doc.expose_recipients != "footer":
 			return ""
@@ -96,7 +121,14 @@ class GraphSendMailContext(SendMailContext):
 		return message
 
 	def __exit__(self, exc_type, exc_val, exc_tb):
+		if not exc_type and self.deferred_until:
+			self.queue_doc._defer_graph_send(self.deferred_until)
+			return
 		if exc_type and self.queue_doc.msgraph_delivery_uncertain:
 			self.queue_doc.update_status(status="Error", error=str(exc_val), commit=True)
 			return
+		if isinstance(exc_val, GraphMailError) and exc_val.status_code == 429:
+			retry_at = GraphMailThrottle(self.email_account_doc.email_id).defer(exc_val.retry_after)
+			self.queue_doc._defer_graph_send(retry_at, error=str(exc_val))
+			return True
 		return super().__exit__(exc_type, exc_val, exc_tb)
