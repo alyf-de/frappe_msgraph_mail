@@ -12,19 +12,31 @@ bench install-app frappe_msgraph_mail
 
 ### Microsoft Entra ID
 
-Register an app in Entra ID and connect it as a Frappe **Connected App**. Grant at least **Mail.Read** and **Mail.Send** on Microsoft Graph.
+Register an app in Entra ID. Grant at least **Mail.Read** and **Mail.Send** on Microsoft Graph. Add a redirect URI that matches your Frappe site (see **Connected App** below).
 
-In the **Connected App**, add these scopes:
+### Connected App (Frappe)
+
+Create a **Connected App** on the site (Integrations). Enter the Entra **Client ID**, **Client Secret**, and authorization or token endpoints for Microsoft. Set **Redirect URI** to the value shown on the form and register the same URI in Entra.
+
+In the **Scopes** table on the **Connected App**, add one row per scope:
 
 1. `https://graph.microsoft.com/Mail.Read`
 2. `https://graph.microsoft.com/Mail.Send`
 3. `offline_access`
 
+Use this **Connected App** on each **Email Account** that uses Graph.
+
 ### Email Account
 
-Set **Mail Transport** to **Microsoft Graph**, select the **Connected App**, and authorize OAuth. Set **Email ID** to the mailbox address. Turn on **Enable Outgoing** and/or **Enable Incoming** as needed.
+Set **Mail Transport** to **Microsoft Graph** and select the **Connected App**. Authorize OAuth on the account. Set **Email ID** to the mailbox address. Turn on **Enable Outgoing** and/or **Enable Incoming** as needed.
 
 Incoming mail syncs the Inbox only. **Initial Sync Count** limits the first historical import. Failures appear in **Unhandled Email** (**Retry Email**).
+
+### Limitations
+
+- **Inbox only.** No IMAP folders, no other mail folders through Graph in this app.
+- **Outgoing size.** Send uses one `sendMail` request with the full MIME body. Microsoft Graph limits MIME send size (about 4 MB per message). There is no large-attachment upload session.
+- **Incoming size.** Each message is downloaded in one request (`/$value` RFC822). Very large mail can fail on timeout or Graph limits. There is no chunked download.
 
 ### License
 
