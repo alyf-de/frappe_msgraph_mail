@@ -7,7 +7,7 @@ from frappe.tests import UnitTestCase
 from rq.timeouts import JobTimeoutException
 
 from frappe_msgraph_mail.graph import GraphMailError
-from frappe_msgraph_mail.receive import RECEIVE_TIME_BUDGET, GraphMailReceiver, continue_receive
+from frappe_msgraph_mail.graph.receive import RECEIVE_TIME_BUDGET, GraphMailReceiver, continue_receive
 
 
 class TestGraphMailReceiver(UnitTestCase):
@@ -21,13 +21,13 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.messages = [{"id": "bad", "seen_status": "UNSEEN"}, {"id": "good", "seen_status": "UNSEEN"}]
 		self.client.get_incoming_messages.return_value = (self.messages, "next-cursor", False)
 		self.client.get_mime.return_value = b"MIME\xff\x00"
-		self.db = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.db", new=Mock()))
-		self.cache = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.cache", new=MagicMock()))
-		self.enqueue = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.enqueue"))
+		self.db = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.db", new=Mock()))
+		self.cache = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.cache", new=MagicMock()))
+		self.enqueue = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.enqueue"))
 		self.db.get_value.return_value = None
-		self.get_doc = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.get_doc"))
+		self.get_doc = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.get_doc"))
 		self.failure = self.get_doc.return_value
-		self.inbound = self.enterContext(patch("frappe_msgraph_mail.receive.InboundMail"))
+		self.inbound = self.enterContext(patch("frappe_msgraph_mail.graph.receive.InboundMail"))
 		self.mail = self.inbound.return_value
 		self.mail.flags.is_new_communication = True
 
@@ -52,7 +52,7 @@ class TestGraphMailReceiver(UnitTestCase):
 
 	def test_initial_sync_suppresses_auto_reply_and_forwarding(self):
 		self.account.enable_auto_reply = 1
-		with patch("frappe_msgraph_mail.receive.InitialSyncMail") as initial_mail:
+		with patch("frappe_msgraph_mail.graph.receive.InitialSyncMail") as initial_mail:
 			self.receiver._process(b"historical", "UNSEEN", initial_sync=True)
 		initial_mail.return_value.process.assert_called_once()
 		initial_mail.return_value.process.return_value.send_email.assert_not_called()
@@ -113,7 +113,7 @@ class TestGraphMailReceiver(UnitTestCase):
 		cursor = json.dumps({"version": 1, "url": url})
 		self.client.get_incoming_messages.return_value = (self.messages, cursor, False)
 		with patch(
-			"frappe_msgraph_mail.receive.monotonic",
+			"frappe_msgraph_mail.graph.receive.monotonic",
 			side_effect=[0, RECEIVE_TIME_BUDGET, RECEIVE_TIME_BUDGET],
 		):
 			self.receiver.receive()

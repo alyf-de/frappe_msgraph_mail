@@ -3,7 +3,7 @@ from frappe import _
 from frappe.email.doctype.email_account.email_account import pull_from_email_account
 from frappe.utils.background_jobs import enqueue, get_jobs
 
-from frappe_msgraph_mail.receive import GraphMailReceiver
+from frappe_msgraph_mail.graph.receive import GraphMailReceiver
 
 
 class GraphEmailAccountMixin:

@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, nowdate
 
-from frappe_msgraph_mail.receive import UNHANDLED_GRAPH_UID, GraphMailReceiver
+from frappe_msgraph_mail.graph.receive import UNHANDLED_GRAPH_UID, GraphMailReceiver
 
 
 class GraphUnhandledEmailMixin:

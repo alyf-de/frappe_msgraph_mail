@@ -7,7 +7,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
 from frappe_msgraph_mail.graph import GraphMailError
-from frappe_msgraph_mail.receive import UNHANDLED_GRAPH_UID, GraphMailReceiver
+from frappe_msgraph_mail.graph.receive import UNHANDLED_GRAPH_UID, GraphMailReceiver
 
 
 class TestUnhandledGraphEmail(IntegrationTestCase):
@@ -36,7 +36,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 			False,
 		)
 		self.client.get_mime.side_effect = [GraphMailError("HTTP 404"), self.mime("healthy")]
-		with patch("frappe_msgraph_mail.receive.GraphMailClient", return_value=self.client):
+		with patch("frappe_msgraph_mail.graph.receive.GraphMailClient", return_value=self.client):
 			self.account.receive()
 		frappe.db.commit()
 		frappe.db.rollback()
@@ -62,7 +62,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("Communication", {"email_account": self.account.name}), 0)
 		failure = self.get_failure()
 		self.assertEqual(base64.b64decode(json.loads(failure.raw)["mime"]), raw)
-		with patch("frappe_msgraph_mail.receive.GraphMailClient") as client:
+		with patch("frappe_msgraph_mail.graph.receive.GraphMailClient") as client:
 			self.assertTrue(failure.retry_msgraph_email())
 			client.assert_not_called()
 
@@ -88,7 +88,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		frappe.db.commit()
 		failure = self.get_failure()
 
-		with patch("frappe_msgraph_mail.receive.GraphMailClient", return_value=self.client):
+		with patch("frappe_msgraph_mail.graph.receive.GraphMailClient", return_value=self.client):
 			self.assertFalse(failure.retry_msgraph_email())
 			frappe.db.commit()
 			self.assertEqual(frappe.db.count("Unhandled Email", {"email_account": self.account.name}), 1)
@@ -104,7 +104,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 	def test_retry_requires_permissions(self):
 		self.receiver._store_failure(self.message, self.mime("permission"), "failed")
 		failure = self.get_failure()
-		with self.set_user("Guest"), patch("frappe_msgraph_mail.receive.GraphMailClient") as client:
+		with self.set_user("Guest"), patch("frappe_msgraph_mail.graph.receive.GraphMailClient") as client:
 			with self.assertRaises(frappe.PermissionError):
 				failure.retry_msgraph_email()
 			client.assert_not_called()
@@ -115,7 +115,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		self.receiver._store_failure(message, self.mime("initial-retry"), "failed")
 		failure = self.get_failure()
 		with (
-			patch("frappe_msgraph_mail.receive.GraphMailClient") as client,
+			patch("frappe_msgraph_mail.graph.receive.GraphMailClient") as client,
 			patch("frappe.email.doctype.email_account.email_account.EmailAccount.send_auto_reply") as reply,
 			patch("frappe.core.doctype.communication.communication.Communication.send_email") as send,
 			patch("frappe.email.receive.InboundMail._create_reference_document") as create_reference,

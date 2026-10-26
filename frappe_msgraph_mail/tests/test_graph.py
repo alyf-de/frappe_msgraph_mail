@@ -12,7 +12,7 @@ class TestGraphMailClient(UnitTestCase):
 	def setUp(self):
 		self.account = Mock(email_id="sender@example.com", initial_sync_count="100", email_sync_option="ALL")
 		self.account.get_access_token.return_value = "access-token"
-		self.get = self.enterContext(patch("frappe_msgraph_mail.graph.requests.get"))
+		self.get = self.enterContext(patch("frappe_msgraph_mail.graph.client.requests.get"))
 
 	def test_initial_limit_survives_pages_and_client_restarts(self):
 		self.account.initial_sync_count = "2"

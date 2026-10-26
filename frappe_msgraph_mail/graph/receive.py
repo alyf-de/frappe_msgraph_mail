@@ -6,7 +6,7 @@ import frappe
 from frappe.email.receive import InboundMail, SentEmailInInboxError
 from rq.timeouts import JobTimeoutException
 
-from frappe_msgraph_mail.graph import GraphMailClient
+from frappe_msgraph_mail.graph.client import GraphMailClient
 
 UNHANDLED_GRAPH_UID = "Microsoft Graph"
 RECEIVE_TIME_BUDGET = 60
