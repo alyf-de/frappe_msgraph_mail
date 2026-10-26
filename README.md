@@ -12,6 +12,28 @@ bench get-app $URL_OF_THIS_REPO --branch version-16
 bench install-app frappe_msgraph_mail
 ```
 
+### First incoming synchronization
+
+**Initial Sync Count** limits the number of historical emails imported from the Inbox, newest first.
+With **ALL**, the limit includes read and unread emails. With **UNSEEN**, only unread emails count.
+The limit and the start time remain in the synchronization cursor across pages and worker restarts.
+
+Historical emails are emails received before the first synchronization starts.
+They create Communication records and attachments, but do not trigger auto-replies, forwarding, unread notifications, or **Append To** documents.
+They do not link to business documents. This rule also applies when you retry a failed historical email.
+Custom hooks on Communication still run.
+
+Emails received after the start time use the normal account settings, even during the first synchronization.
+They do not consume the historical limit.
+Later changes to older emails do not import them again or bypass the limit.
+This also excludes older emails moved into the Inbox after the first synchronization.
+
+Graph still scans the remaining metadata to obtain a complete delta cursor. The app does not download the skipped MIME content.
+See [Microsoft's delta synchronization documentation](https://learn.microsoft.com/en-us/graph/delta-query-messages).
+
+Existing cursors keep their previous incremental behavior. Clearing **Graph Incoming Sync Cursor** starts a new bounded import.
+Changing **Initial Sync Count** does not restart an import already in progress.
+
 ### Failed incoming emails
 
 Microsoft Graph receives each email separately. If download or processing fails, the app stores the failure in **Unhandled Email** and continues.

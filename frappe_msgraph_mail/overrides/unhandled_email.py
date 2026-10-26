@@ -26,6 +26,7 @@ class GraphUnhandledEmailMixin:
 		if payload.get("version") != 1:
 			frappe.throw(_("Unsupported Microsoft Graph email retry format."))
 		message = {"id": self.message_id, "seen_status": payload["seen_status"]}
+		message["initial_sync"] = payload.get("initial_sync", False)
 		raw_message = (
 			base64.b64decode(payload["mime"], validate=True) if payload["mime"] is not None else None
 		)

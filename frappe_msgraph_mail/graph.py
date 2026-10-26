@@ -1,6 +1,7 @@
 import base64
 import json
-from urllib.parse import quote, unquote, urlparse
+from datetime import UTC, datetime
+from urllib.parse import quote, unquote, urlencode, urlparse
 
 import frappe
 import requests
@@ -21,6 +22,7 @@ class GraphMailError(frappe.ValidationError):
 
 class GraphMailClient:
 	def __init__(self, account):
+		self.account = account
 		self.mailbox_url = f"{GRAPH_BASE_URL}/users/{quote(account.email_id, safe='')}"
 		self.token = account.get_access_token()
 		if not self.token:
@@ -48,7 +50,7 @@ class GraphMailClient:
 
 	def get_incoming_messages(self, cursor: str | None) -> tuple[list[dict], str, bool]:
 		url = self._sync_url(cursor)
-		state = json.loads(cursor) if cursor else {}
+		state = json.loads(cursor) if cursor else self._initial_sync_state()
 		if pending := state.pop("pending", None):
 			return pending["messages"], json.dumps(state), pending["has_more"]
 
@@ -58,12 +60,55 @@ class GraphMailClient:
 			raise GraphMailError(_("Graph returned no synchronization cursor."))
 
 		self._validate_graph_url(next_url)
-		messages = self._build_messages(page.get("value", []))
-		return messages, json.dumps({"version": 1, "url": next_url}), bool(page.get("@odata.nextLink"))
+		messages = self._build_messages(page.get("value", []), state.get("received_after"))
+		if "initial_sync" in state:
+			messages = self._limit_initial_messages(messages, state["initial_sync"])
+		else:
+			messages = [message for message in messages if not message.get("initial_sync")]
+		has_more = bool(page.get("@odata.nextLink"))
+		if not has_more:
+			state.pop("initial_sync", None)
+		state.update(version=1, url=next_url)
+		return messages, json.dumps(state), has_more
+
+	def _initial_sync_state(self) -> dict:
+		try:
+			value = self.account.initial_sync_count
+			count = int(100 if value in (None, "") else value)
+			if count < 0:
+				raise ValueError
+		except (TypeError, ValueError):
+			raise GraphMailError(_("Initial Sync Count must be a non-negative integer.")) from None
+		return {
+			"received_after": datetime.now(UTC).isoformat(),
+			"initial_sync": {
+				"remaining": count,
+				"unseen_only": self.account.email_sync_option == "UNSEEN",
+				"message_ids": [],
+			},
+		}
+
+	def _limit_initial_messages(self, messages: list[dict], initial: dict) -> list[dict]:
+		selected = []
+		for message in messages:
+			if initial["unseen_only"] and message["seen_status"] == "SEEN":
+				continue
+			if not message.get("initial_sync"):
+				selected.append(message)
+				continue
+			if not initial["remaining"]:
+				continue
+			if message["id"] in initial["message_ids"]:
+				continue
+			selected.append(message)
+			initial["message_ids"].append(message["id"])
+			initial["remaining"] -= 1
+		return selected
 
 	def _sync_url(self, cursor: str | None) -> str:
 		if not cursor:
-			return f"{self.mailbox_url}{INBOX_DELTA_URL_SUFFIX}"
+			query = urlencode({"$orderby": "receivedDateTime desc", "$select": "id,isRead,receivedDateTime"})
+			return f"{self.mailbox_url}{INBOX_DELTA_URL_SUFFIX}?{query}"
 
 		try:
 			state = json.loads(cursor)
@@ -81,22 +126,24 @@ class GraphMailClient:
 		self._validate_graph_url(url)
 		return url
 
-	def _build_messages(self, items: list) -> list[dict]:
+	def _build_messages(self, items: list, received_after: str | None = None) -> list[dict]:
 		messages = []
+		cutoff = datetime.fromisoformat(received_after) if received_after else None
 		for item in items:
-			if item.get("@removed"):
+			if "@removed" in item:
 				continue
 
 			message_id = item.get("id")
 			if not message_id:
 				continue
 
-			messages.append(
-				{
-					"id": message_id,
-					"seen_status": "SEEN" if item.get("isRead") else "UNSEEN",
-				}
-			)
+			message = {"id": message_id, "seen_status": "SEEN" if item.get("isRead") else "UNSEEN"}
+			if cutoff:
+				if not item.get("receivedDateTime"):
+					raise GraphMailError(_("Graph returned a message without its received date."))
+				if datetime.fromisoformat(item["receivedDateTime"]) < cutoff:
+					message["initial_sync"] = True
+			messages.append(message)
 		return messages
 
 	def get_mime(self, message_id: str) -> bytes:

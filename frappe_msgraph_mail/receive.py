@@ -84,7 +84,9 @@ class GraphMailReceiver:
 		try:
 			if raw_message is None:
 				raw_message = self.client.get_mime(message["id"])
-			self._process(raw_message, message["seen_status"])
+			self._process(
+				raw_message, message["seen_status"], initial_sync=message.get("initial_sync", False)
+			)
 		except SentEmailInInboxError:
 			frappe.db.rollback()
 		except JobTimeoutException:
@@ -98,10 +100,11 @@ class GraphMailReceiver:
 		frappe.db.delete("Unhandled Email", self._failure_filters(message))
 		return True
 
-	def _process(self, raw_message: bytes, seen_status: str):
-		mail = InboundMail(raw_message, self.account, uid=-1, seen_status=seen_status)
+	def _process(self, raw_message: bytes, seen_status: str, initial_sync: bool = False):
+		mail_class = InitialSyncMail if initial_sync else InboundMail
+		mail = mail_class(raw_message, self.account, uid=-1, seen_status=seen_status)
 		communication = mail.process()
-		if communication and mail.flags.is_new_communication:
+		if not initial_sync and communication and mail.flags.is_new_communication:
 			if self.account.enable_auto_reply:
 				self.account.send_auto_reply(communication, mail)
 			communication.send_email(is_inbound_mail_communcation=True)
@@ -123,6 +126,7 @@ class GraphMailReceiver:
 			{
 				"version": 1,
 				"seen_status": message["seen_status"],
+				"initial_sync": message.get("initial_sync", False),
 				"mime": mime,
 			}
 		)
@@ -134,3 +138,17 @@ class GraphMailReceiver:
 			"uid": UNHANDLED_GRAPH_UID,
 			"message_id": message["id"],
 		}
+
+
+class InitialSyncMail(InboundMail):
+	"""Store the first import without creating or updating business documents."""
+
+	def reference_document(self):
+		return None
+
+	def _create_reference_document(self, doctype):
+		return None
+
+	def is_notification(self):
+		# Suppress unread notifications for the historical import.
+		return True

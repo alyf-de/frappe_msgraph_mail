@@ -109,6 +109,27 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 				failure.retry_msgraph_email()
 			client.assert_not_called()
 
+	def test_initial_sync_retry_does_not_create_append_to_or_send_email(self):
+		self.account.db_set({"append_to": "Issue", "enable_auto_reply": 1})
+		message = {**self.message, "initial_sync": True}
+		self.receiver._store_failure(message, self.mime("initial-retry"), "failed")
+		failure = self.get_failure()
+		with (
+			patch("frappe_msgraph_mail.receive.GraphMailClient") as client,
+			patch("frappe.email.doctype.email_account.email_account.EmailAccount.send_auto_reply") as reply,
+			patch("frappe.core.doctype.communication.communication.Communication.send_email") as send,
+			patch("frappe.email.receive.InboundMail._create_reference_document") as create_reference,
+		):
+			self.assertTrue(failure.retry_msgraph_email())
+			client.assert_not_called()
+			reply.assert_not_called()
+			send.assert_not_called()
+			create_reference.assert_not_called()
+		communication = frappe.get_doc("Communication", {"email_account": self.account.name})
+		self.assertFalse(communication.reference_doctype)
+		self.assertFalse(communication.reference_name)
+		self.assertTrue(communication.unread_notification_sent)
+
 	def test_later_download_error_preserves_saved_mime(self):
 		raw = b"MIME\xff\x00"
 		self.receiver._store_failure(self.message, raw, "processing failed")
@@ -133,8 +154,8 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Unhandled Email", failure.name))
 		self.assertFalse(frappe.db.exists("Unhandled Email", ordinary.name))
 
-	def process_then_fail(self, raw, seen_status):
-		GraphMailReceiver(self.account)._process(raw, seen_status)
+	def process_then_fail(self, raw, seen_status, initial_sync=False):
+		GraphMailReceiver(self.account)._process(raw, seen_status, initial_sync=initial_sync)
 		raise ValueError("Processing failed after insert")
 
 	def mime(self, message_id):

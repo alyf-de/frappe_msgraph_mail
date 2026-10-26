@@ -50,6 +50,26 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.assert_failure_saved(mime=b"MIME\xff\x00")
 		self.assert_cursor_advanced()
 
+	def test_initial_sync_suppresses_auto_reply_and_forwarding(self):
+		self.account.enable_auto_reply = 1
+		with patch("frappe_msgraph_mail.receive.InitialSyncMail") as initial_mail:
+			self.receiver._process(b"historical", "UNSEEN", initial_sync=True)
+		initial_mail.return_value.process.assert_called_once()
+		initial_mail.return_value.process.return_value.send_email.assert_not_called()
+		self.account.send_auto_reply.assert_not_called()
+
+	def test_incremental_sync_keeps_auto_reply_and_forwarding(self):
+		self.account.enable_auto_reply = 1
+		self.receiver._process(b"new", "UNSEEN")
+		communication = self.mail.process.return_value
+		self.account.send_auto_reply.assert_called_once_with(communication, self.mail)
+		communication.send_email.assert_called_once_with(is_inbound_mail_communcation=True)
+
+	def test_initial_sync_failure_preserves_import_mode(self):
+		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
+		self.receiver.receive_message({**self.messages[0], "initial_sync": True})
+		self.assertTrue(json.loads(self.failure.raw)["initial_sync"])
+
 	def test_failed_storage_does_not_advance_cursor(self):
 		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
 		self.failure.save.side_effect = RuntimeError("Database unavailable")
@@ -86,9 +106,7 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.receiver.receive()
 
 		self.assertEqual(self.client.get_incoming_messages.call_count, 2)
-		self.account.db_set.assert_called_with(
-			"msgraph_incoming_cursor", "cursor-2", update_modified=False
-		)
+		self.account.db_set.assert_called_with("msgraph_incoming_cursor", "cursor-2", update_modified=False)
 
 	def test_budget_saves_pending_and_queues_continuation(self):
 		url = "https://graph.microsoft.com/v1.0/users/test/messages/delta?$deltatoken=end"
