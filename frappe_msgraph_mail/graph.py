@@ -46,15 +46,20 @@ class GraphMailClient:
 		if response.status_code != 202:
 			self._raise_http_error(response, "Mail.Send", uncertain=response.status_code >= 500)
 
-	def get_incoming_messages(self, cursor: str | None) -> tuple[list[dict], str]:
-		page = self._get_json(self._sync_url(cursor))
+	def get_incoming_messages(self, cursor: str | None) -> tuple[list[dict], str, bool]:
+		url = self._sync_url(cursor)
+		state = json.loads(cursor) if cursor else {}
+		if pending := state.pop("pending", None):
+			return pending["messages"], json.dumps(state), pending["has_more"]
+
+		page = self._get_json(url)
 		next_url = page.get("@odata.nextLink") or page.get("@odata.deltaLink")
 		if not next_url:
 			raise GraphMailError(_("Graph returned no synchronization cursor."))
 
 		self._validate_graph_url(next_url)
 		messages = self._build_messages(page.get("value", []))
-		return messages, json.dumps({"version": 1, "url": next_url})
+		return messages, json.dumps({"version": 1, "url": next_url}), bool(page.get("@odata.nextLink"))
 
 	def _sync_url(self, cursor: str | None) -> str:
 		if not cursor:

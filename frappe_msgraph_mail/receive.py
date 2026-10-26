@@ -1,12 +1,22 @@
 import base64
 import json
+from time import monotonic
 
 import frappe
 from frappe.email.receive import InboundMail, SentEmailInInboxError
+from rq.timeouts import JobTimeoutException
 
 from frappe_msgraph_mail.graph import GraphMailClient
 
 UNHANDLED_GRAPH_UID = "Microsoft Graph"
+RECEIVE_TIME_BUDGET = 60
+RECEIVE_LOCK_TIMEOUT = 360
+
+
+def continue_receive(email_account: str):
+	account = frappe.get_doc("Email Account", email_account)
+	if account.enable_incoming and account.get("msgraph_transport") == "Microsoft Graph":
+		GraphMailReceiver(account).receive()
 
 
 class GraphMailReceiver:
@@ -21,16 +31,54 @@ class GraphMailReceiver:
 		return self._client
 
 	def receive(self):
-		messages, cursor = self.client.get_incoming_messages(self.account.msgraph_incoming_cursor)
-		for message in messages:
-			if self.account.email_sync_option == "UNSEEN" and message["seen_status"] == "SEEN":
-				continue
-
-			self.receive_message(message)
-			# Each message must be processed or durably stored before advancing the page.
+		lock = frappe.cache.lock(
+			frappe.cache.make_key(f"msgraph_receive:{self.account.name}"), timeout=RECEIVE_LOCK_TIMEOUT
+		)
+		if not lock.acquire(blocking=False):
+			return
+		try:
+			# Discard the snapshot from loading the account before acquiring the lock.
 			frappe.db.commit()
+			self.account.reload()
+			has_more = self._receive_pages()
+		finally:
+			lock.release()
 
-		self.account.db_set("msgraph_incoming_cursor", cursor, update_modified=False)
+		if has_more:
+			frappe.enqueue(
+				continue_receive,
+				queue="short",
+				enqueue_after_commit=True,
+				job_name=f"pull_from_email_account|{self.account.name}",
+				email_account=self.account.name,
+			)
+
+	def _receive_pages(self):
+		deadline = monotonic() + RECEIVE_TIME_BUDGET
+		cursor = self.account.msgraph_incoming_cursor
+		while True:
+			messages, cursor, has_more = self.client.get_incoming_messages(cursor)
+			pending = self._receive_page(messages, deadline)
+			if pending:
+				state = json.loads(cursor)
+				state["pending"] = {"messages": pending, "has_more": has_more}
+				cursor = json.dumps(state)
+				has_more = True
+			self.account.db_set("msgraph_incoming_cursor", cursor, update_modified=False)
+			frappe.db.commit()
+			if not has_more or monotonic() >= deadline:
+				return has_more
+
+	def _receive_page(self, messages, deadline):
+		for index, message in enumerate(messages):
+			if self.account.email_sync_option != "UNSEEN" or message["seen_status"] != "SEEN":
+				self.receive_message(message)
+				# Each message must be processed or durably stored before advancing the page.
+				frappe.db.commit()
+
+			if monotonic() >= deadline:
+				return messages[index + 1 :]
+		return []
 
 	def receive_message(self, message: dict, raw_message: bytes | None = None) -> bool:
 		try:
@@ -39,6 +87,8 @@ class GraphMailReceiver:
 			self._process(raw_message, message["seen_status"])
 		except SentEmailInInboxError:
 			frappe.db.rollback()
+		except JobTimeoutException:
+			raise
 		except Exception:
 			reason = frappe.get_traceback()
 			frappe.db.rollback()

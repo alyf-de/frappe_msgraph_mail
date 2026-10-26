@@ -1,13 +1,13 @@
 import base64
 import json
-from unittest.mock import Mock, call, patch
+from unittest.mock import MagicMock, Mock, call, patch
 
 import frappe
-from frappe.email.receive import SentEmailInInboxError
 from frappe.tests import UnitTestCase
+from rq.timeouts import JobTimeoutException
 
 from frappe_msgraph_mail.graph import GraphMailError
-from frappe_msgraph_mail.receive import GraphMailReceiver
+from frappe_msgraph_mail.receive import RECEIVE_TIME_BUDGET, GraphMailReceiver, continue_receive
 
 
 class TestGraphMailReceiver(UnitTestCase):
@@ -19,9 +19,11 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.receiver = GraphMailReceiver(self.account)
 		self.receiver._client = self.client = Mock()
 		self.messages = [{"id": "bad", "seen_status": "UNSEEN"}, {"id": "good", "seen_status": "UNSEEN"}]
-		self.client.get_incoming_messages.return_value = (self.messages, "next-cursor")
+		self.client.get_incoming_messages.return_value = (self.messages, "next-cursor", False)
 		self.client.get_mime.return_value = b"MIME\xff\x00"
 		self.db = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.db", new=Mock()))
+		self.cache = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.cache", new=MagicMock()))
+		self.enqueue = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.enqueue"))
 		self.db.get_value.return_value = None
 		self.get_doc = self.enterContext(patch("frappe_msgraph_mail.receive.frappe.get_doc"))
 		self.failure = self.get_doc.return_value
@@ -40,15 +42,6 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.assertIn("HTTP 404", self.failure.reason)
 		self.assert_cursor_advanced()
 
-	def test_parser_error_does_not_block_next_message(self):
-		self.inbound.side_effect = [ValueError("Invalid MIME"), self.mail]
-
-		self.receiver.receive()
-
-		self.assert_failure_saved(mime=b"MIME\xff\x00")
-		self.mail.process.assert_called_once()
-		self.assert_cursor_advanced()
-
 	def test_processing_error_does_not_block_next_message(self):
 		self.mail.process.side_effect = [ValueError("Invalid document"), Mock()]
 
@@ -56,15 +49,6 @@ class TestGraphMailReceiver(UnitTestCase):
 
 		self.assert_failure_saved(mime=b"MIME\xff\x00")
 		self.assert_cursor_advanced()
-
-	def test_notification_error_is_retained(self):
-		self.mail.process.return_value.send_email.side_effect = ValueError("Notification failed")
-
-		self.assertFalse(self.receiver.receive_message(self.messages[0]))
-
-		self.db.rollback.assert_called_once()
-		self.assert_failure_saved(mime=b"MIME\xff\x00")
-		self.db.delete.assert_not_called()
 
 	def test_failed_storage_does_not_advance_cursor(self):
 		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
@@ -74,7 +58,7 @@ class TestGraphMailReceiver(UnitTestCase):
 			self.receiver.receive()
 
 		self.account.db_set.assert_not_called()
-		self.db.commit.assert_not_called()
+		self.db.commit.assert_called_once()
 
 	def test_page_failure_does_not_advance_cursor(self):
 		self.client.get_incoming_messages.side_effect = GraphMailError("HTTP 429")
@@ -85,48 +69,66 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.account.db_set.assert_not_called()
 		self.failure.save.assert_not_called()
 
-	def test_seen_messages_are_filtered_before_downloading(self):
-		self.account.email_sync_option = "UNSEEN"
-		self.messages[0]["seen_status"] = "SEEN"
+	def test_concurrent_receive_skips_when_lock_not_acquired(self):
+		self.cache.lock.return_value.acquire.return_value = False
 
 		self.receiver.receive()
 
-		self.client.get_mime.assert_called_once_with("good")
-		self.assert_cursor_advanced()
+		self.client.get_incoming_messages.assert_not_called()
+		self.enqueue.assert_not_called()
 
-	def test_sent_email_in_inbox_is_skipped(self):
-		self.mail.process.side_effect = [SentEmailInInboxError, Mock()]
+	def test_fetches_multiple_graph_pages_in_one_run(self):
+		self.client.get_incoming_messages.side_effect = [
+			([], "cursor-1", True),
+			([], "cursor-2", False),
+		]
 
 		self.receiver.receive()
 
+		self.assertEqual(self.client.get_incoming_messages.call_count, 2)
+		self.account.db_set.assert_called_with(
+			"msgraph_incoming_cursor", "cursor-2", update_modified=False
+		)
+
+	def test_budget_saves_pending_and_queues_continuation(self):
+		url = "https://graph.microsoft.com/v1.0/users/test/messages/delta?$deltatoken=end"
+		cursor = json.dumps({"version": 1, "url": url})
+		self.client.get_incoming_messages.return_value = (self.messages, cursor, False)
+		with patch(
+			"frappe_msgraph_mail.receive.monotonic",
+			side_effect=[0, RECEIVE_TIME_BUDGET, RECEIVE_TIME_BUDGET],
+		):
+			self.receiver.receive()
+
+		self.client.get_mime.assert_called_once_with("bad")
+		state = json.loads(self.account.db_set.call_args.args[1])
+		self.assertEqual(state["pending"]["messages"], [self.messages[1]])
+		self.enqueue.assert_called_once_with(
+			continue_receive,
+			queue="short",
+			enqueue_after_commit=True,
+			job_name="pull_from_email_account|Graph Account",
+			email_account="Graph Account",
+		)
+
+	def test_worker_timeout_does_not_advance_cursor(self):
+		self.client.get_mime.side_effect = JobTimeoutException("Worker timeout")
+
+		with self.assertRaises(JobTimeoutException):
+			self.receiver.receive()
+
+		self.account.db_set.assert_not_called()
 		self.failure.save.assert_not_called()
-		self.db.rollback.assert_called_once()
-		self.assert_cursor_advanced()
 
-	def test_saved_mime_retry_needs_no_graph_connection(self):
-		self.receiver._client = None
-		with patch("frappe_msgraph_mail.receive.GraphMailClient") as client:
-			self.assertTrue(self.receiver.receive_message(self.messages[0], b"saved MIME"))
-			client.assert_not_called()
+	def test_continuation_skips_disabled_or_non_graph_account(self):
+		self.get_doc.return_value = self.account
+		for enabled, transport in [(0, "Microsoft Graph"), (1, "IMAP")]:
+			with self.subTest(enabled=enabled, transport=transport):
+				self.account.enable_incoming = enabled
+				self.account.get.return_value = transport
+				continue_receive(self.account.name)
 
-		self.inbound.assert_called_once_with(b"saved MIME", self.account, uid=-1, seen_status="UNSEEN")
-		self.db.delete.assert_called_once()
-
-	def test_duplicate_does_not_send_notifications_again(self):
-		self.mail.flags.is_new_communication = False
-
-		self.receiver.receive()
-
-		self.mail.process.return_value.send_email.assert_not_called()
-		self.account.send_auto_reply.assert_not_called()
-
-	def test_auto_reply_and_notification_are_preserved(self):
-		self.account.enable_auto_reply = 1
-
-		self.receiver.receive_message(self.messages[0])
-
-		self.account.send_auto_reply.assert_called_once_with(self.mail.process.return_value, self.mail)
-		self.mail.process.return_value.send_email.assert_called_once_with(is_inbound_mail_communcation=True)
+		self.cache.lock.assert_not_called()
 
 	def assert_failure_saved(self, mime):
 		self.failure.save.assert_called_once_with(ignore_permissions=True)

@@ -33,6 +33,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		self.client.get_incoming_messages.return_value = (
 			[self.message, {"id": "healthy", "seen_status": "UNSEEN"}],
 			"next-page",
+			False,
 		)
 		self.client.get_mime.side_effect = [GraphMailError("HTTP 404"), self.mime("healthy")]
 		with patch("frappe_msgraph_mail.receive.GraphMailClient", return_value=self.client):
@@ -46,7 +47,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("Communication", {"email_account": self.account.name}), 1)
 		self.assertEqual(self.account.reload().msgraph_incoming_cursor, "next-page")
 
-		self.client.get_incoming_messages.return_value = ([], "delta-page")
+		self.client.get_incoming_messages.return_value = ([], "delta-page", False)
 		self.receiver.receive()
 		self.client.get_incoming_messages.assert_called_with("next-page")
 		self.assertEqual(self.account.reload().msgraph_incoming_cursor, "delta-page")
@@ -67,6 +68,19 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 
 		self.assertFalse(frappe.db.exists("Unhandled Email", failure.name))
 		self.assertEqual(frappe.db.count("Communication", {"email_account": self.account.name}), 1)
+
+	def test_receive_uses_cursor_committed_after_account_was_loaded(self):
+		with self.primary_connection():
+			self.account.reload()
+		with self.secondary_connection():
+			frappe.db.set_value("Email Account", self.account.name, "msgraph_incoming_cursor", "newer-cursor")
+			frappe.db.commit()
+		self.client.get_incoming_messages.return_value = ([], "delta-page", False)
+
+		with self.primary_connection():
+			self.receiver.receive()
+
+		self.client.get_incoming_messages.assert_called_once_with("newer-cursor")
 
 	def test_download_retry_keeps_failure_until_success(self):
 		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
