@@ -5,7 +5,7 @@ from urllib.parse import parse_qs, urlparse
 import frappe
 from frappe.tests import UnitTestCase
 
-from frappe_msgraph_mail.graph import INBOX_DELTA_URL_SUFFIX, PULL_BATCH_SIZE, GraphMailClient
+from frappe_msgraph_mail.graph.client import INBOX_DELTA_URL_SUFFIX, PULL_BATCH_SIZE, GraphMailClient
 
 
 class TestGraphMailClient(UnitTestCase):

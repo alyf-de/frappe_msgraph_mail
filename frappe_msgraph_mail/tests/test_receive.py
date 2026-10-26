@@ -6,7 +6,7 @@ import frappe
 from frappe.tests import UnitTestCase
 from rq.timeouts import JobTimeoutException
 
-from frappe_msgraph_mail.graph import GraphMailError
+from frappe_msgraph_mail.graph.client import GraphMailError
 from frappe_msgraph_mail.graph.receive import RECEIVE_TIME_BUDGET, GraphMailReceiver, continue_receive
 
 
@@ -22,7 +22,9 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.client.get_incoming_messages.return_value = (self.messages, "next-cursor", False)
 		self.client.get_mime.return_value = b"MIME\xff\x00"
 		self.db = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.db", new=Mock()))
-		self.cache = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.cache", new=MagicMock()))
+		self.cache = self.enterContext(
+			patch("frappe_msgraph_mail.graph.receive.frappe.cache", new=MagicMock())
+		)
 		self.enqueue = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.enqueue"))
 		self.db.get_value.return_value = None
 		self.get_doc = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.get_doc"))

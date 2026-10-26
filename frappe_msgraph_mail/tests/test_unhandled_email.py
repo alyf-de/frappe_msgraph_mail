@@ -6,7 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from frappe_msgraph_mail.graph import GraphMailError
+from frappe_msgraph_mail.graph.client import GraphMailError
 from frappe_msgraph_mail.graph.receive import UNHANDLED_GRAPH_UID, GraphMailReceiver
 
 

@@ -6,7 +6,7 @@ import frappe
 from frappe import _
 from frappe.email.doctype.email_queue.email_queue import SendMailContext
 
-from frappe_msgraph_mail.graph import GraphMailClient, GraphMailError
+from frappe_msgraph_mail.graph.client import GraphMailClient, GraphMailError
 
 
 class GraphEmailQueueMixin:
@@ -47,7 +47,9 @@ class GraphEmailQueueMixin:
 	def _graph_recipient_batches(self):
 		recipients = [row for row in self.recipients if not row.is_mail_sent()]
 		if self.show_as_bcc is None:
-			frappe.throw(_("Recreate this email queue entry so its To, Cc and Bcc recipients can be preserved."))
+			frappe.throw(
+				_("Recreate this email queue entry so its To, Cc and Bcc recipients can be preserved.")
+			)
 		personalized = "<!--unsubscribe_url-->" in self.message or self.get("email_read_tracker_url")
 		if self.expose_recipients == "header" and not personalized:
 			return [recipients] if recipients else []
