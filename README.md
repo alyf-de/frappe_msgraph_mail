@@ -10,11 +10,9 @@ bench get-app $URL_OF_THIS_REPO --branch version-16
 bench install-app frappe_msgraph_mail
 ```
 
-Run **short** workers and Redis.
-
 ### Microsoft Entra ID
 
-Register an app in Entra ID and connect it as a Frappe **Connected App**. Grant at least **Mail.Read** and **Mail.Send** on Microsoft Graph (with admin consent).
+Register an app in Entra ID and connect it as a Frappe **Connected App**. Grant at least **Mail.Read** and **Mail.Send** on Microsoft Graph.
 
 In the **Connected App**, add these scopes:
 
