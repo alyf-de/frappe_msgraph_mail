@@ -19,7 +19,7 @@ class GraphUnhandledEmailMixin:
 
 		account = frappe.get_doc("Email Account", self.email_account)
 		account.check_permission("write")
-		if not account.enable_incoming or account.get("msgraph_transport") != "Microsoft Graph":
+		if not account.uses_graph_for_incoming():
 			frappe.throw(_("Enable Microsoft Graph incoming email on this Email Account before retrying."))
 
 		payload = json.loads(self.raw)

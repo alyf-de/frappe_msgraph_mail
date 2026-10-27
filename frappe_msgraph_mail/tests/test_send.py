@@ -36,7 +36,7 @@ class TestGraphSend(UnitTestCase):
 		self.cache.set_value.side_effect = lambda key, value, **kwargs: self.state.update({key: value})
 		self.post = self.enterContext(patch("frappe_msgraph_mail.graph.client.requests.post"))
 		self.account = Mock(email_id="sender@example.com")
-		self.account.get.return_value = "Microsoft Graph"
+		self.account.uses_graph.return_value = True
 		self.account.get_access_token.return_value = "access-token"
 
 	def test_throttling_does_not_exhaust_delivery_retries(self):

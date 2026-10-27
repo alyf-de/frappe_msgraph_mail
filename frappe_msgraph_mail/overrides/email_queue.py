@@ -19,7 +19,7 @@ class GraphEmailQueueMixin:
 		if not self.can_send_now() and not force_send:
 			return
 		account = self.get_email_account(raise_error=True)
-		if account.get("msgraph_transport") != "Microsoft Graph":
+		if not account.uses_graph():
 			return super().send(smtp_server_instance, frappe_mail_client, force_send)
 
 		# Recheck under a row lock: OAuth refresh and the send context can commit internally.
@@ -28,7 +28,7 @@ class GraphEmailQueueMixin:
 		if self.msgraph_delivery_uncertain:
 			self.update_status(status="Error", commit=True)
 			frappe.throw(_("Check Sent Items. Use Retry Sending only if this email was not delivered."))
-		if self.status == "Sending" or (not self.can_send_now() and not force_send):
+		if not self.can_send_now() and not force_send:
 			return
 		if self.send_after and get_datetime(self.send_after) > now_datetime():
 			return
@@ -70,6 +70,7 @@ class GraphEmailQueueMixin:
 			frappe.throw(
 				_("Recreate this email queue entry so its To, Cc and Bcc recipients can be preserved.")
 			)
+		# email_read_tracker_url is not an Email Queue field; core reads it the same way.
 		personalized = "<!--unsubscribe_url-->" in self.message or self.get("email_read_tracker_url")
 		if self.expose_recipients == "header" and not personalized:
 			return [recipients] if recipients else []

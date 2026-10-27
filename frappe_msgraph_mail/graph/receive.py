@@ -15,7 +15,7 @@ RECEIVE_LOCK_TIMEOUT = 360
 
 def continue_receive(email_account: str):
 	account = frappe.get_doc("Email Account", email_account)
-	if account.enable_incoming and account.get("msgraph_transport") == "Microsoft Graph":
+	if account.uses_graph_for_incoming():
 		GraphMailReceiver(account).receive()
 
 

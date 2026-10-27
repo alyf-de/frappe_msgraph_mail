@@ -177,11 +177,9 @@ class TestGraphMailReceiver(UnitTestCase):
 
 	def test_continuation_skips_disabled_or_non_graph_account(self):
 		self.get_doc.return_value = self.account
-		for enabled, transport in [(0, "Microsoft Graph"), (1, "IMAP")]:
-			with self.subTest(enabled=enabled, transport=transport):
-				self.account.enable_incoming = enabled
-				self.account.get.return_value = transport
-				continue_receive(self.account.name)
+		self.account.uses_graph_for_incoming.return_value = False
+
+		continue_receive(self.account.name)
 
 		self.cache.lock.assert_not_called()
 
