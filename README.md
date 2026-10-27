@@ -28,9 +28,16 @@ Use this **Connected App** on each **Email Account** that uses Graph.
 
 ### Email Account
 
-Set **Mail Transport** to **Microsoft Graph** and select the **Connected App**. Authorize OAuth on the account. Set **Email ID** to the mailbox address. Turn on **Enable Outgoing** and/or **Enable Incoming** as needed.
+Set **Mail Transport** to **Microsoft Graph** and select the **Connected App**. Set **Email ID** to the mailbox address and **Connected User** to the user who authorizes the account. Authorize OAuth on the account. Turn on **Enable Outgoing** and/or **Enable Incoming** as needed.
 
 Incoming mail syncs the Inbox only. **Initial Sync Count** limits the first historical import. Failures appear in **Unhandled Email** (**Retry Email**).
+
+### Shared mailbox
+
+- **Entra ID:** delegated permissions **Mail.Read.Shared** and **Mail.Send.Shared**.
+- **Exchange:** the authorizing user needs **Full Access** and **Send As** on the shared mailbox.
+- **Connected App** scopes: `https://graph.microsoft.com/Mail.Read.Shared`, `https://graph.microsoft.com/Mail.Send.Shared`, `offline_access`.
+- **Email Account:** **Email ID** is the shared address, **Connected User** is the user with the permissions above.
 
 ### Limitations
 
