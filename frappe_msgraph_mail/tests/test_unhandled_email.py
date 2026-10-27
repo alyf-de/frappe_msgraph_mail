@@ -142,6 +142,20 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		self.assertEqual(base64.b64decode(json.loads(failure.raw)["mime"]), raw)
 		self.assertEqual(frappe.db.count("Unhandled Email", {"email_account": self.account.name}), 1)
 
+	def test_changed_message_is_not_downloaded_again(self):
+		message = {**self.message, "internet_message_id": f"known-{self.account.name}@example.invalid"}
+		self.client.get_mime.return_value = self.mime("known")
+		self.client.get_incoming_messages.return_value = ([message], "first-page", False)
+		self.receiver.receive()
+
+		# Delta reports the unread message again after it was flagged in Outlook.
+		self.client.get_incoming_messages.return_value = ([message], "second-page", False)
+		self.receiver.receive()
+
+		self.client.get_mime.assert_called_once_with(message["id"])
+		self.assertEqual(frappe.db.count("Communication", {"email_account": self.account.name}), 1)
+		self.assertEqual(self.account.reload().msgraph_incoming_cursor, "second-page")
+
 	def test_graph_failures_survive_log_cleanup(self):
 		self.receiver._store_failure(self.message, b"MIME\xff\x00", "failed")
 		failure = self.get_failure()

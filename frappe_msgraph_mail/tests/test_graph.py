@@ -121,6 +121,29 @@ class TestGraphMailClient(UnitTestCase):
 			f"odata.maxpagesize={PULL_BATCH_SIZE}", self.get.call_args_list[0].kwargs["headers"]["Prefer"]
 		)
 
+	def test_listing_includes_internet_message_id(self):
+		delta = Mock(ok=True)
+		delta.json.return_value = {
+			"@odata.deltaLink": "https://graph.microsoft.com/v1.0/users/sender@example.com/messages/delta",
+			"value": [
+				{
+					"id": "message-id",
+					"isRead": True,
+					"receivedDateTime": "2020-01-01T00:00:00Z",
+					"internetMessageId": "<abc@example.com>",
+				}
+			],
+		}
+		self.get.return_value = delta
+		cursor = json.dumps({"version": 1, "url": delta.json.return_value["@odata.deltaLink"]})
+
+		messages, _cursor, _has_more = GraphMailClient(self.account).get_incoming_messages(cursor)
+
+		self.assertEqual(messages[0]["internet_message_id"], "abc@example.com")
+		messages, _cursor, _has_more = GraphMailClient(self.account).get_incoming_messages(None)
+		query = parse_qs(urlparse(self.get.call_args.args[0]).query)
+		self.assertIn("internetMessageId", query["$select"][0].split(","))
+
 	def test_next_link_means_more_pages(self):
 		next_link = "https://graph.microsoft.com/v1.0/users/sender@example.com/messages/delta?$skiptoken=next"
 		delta = Mock(ok=True)

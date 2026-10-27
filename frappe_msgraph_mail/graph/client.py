@@ -8,6 +8,7 @@ from urllib.parse import quote, unquote, urlencode, urlparse
 import frappe
 import requests
 from frappe import _
+from frappe.utils import get_string_between
 
 PULL_BATCH_SIZE = 25
 GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
@@ -115,7 +116,12 @@ class GraphMailClient:
 
 	def _sync_url(self, cursor: str | None) -> str:
 		if not cursor:
-			query = urlencode({"$orderby": "receivedDateTime desc", "$select": "id,isRead,receivedDateTime"})
+			query = urlencode(
+				{
+					"$orderby": "receivedDateTime desc",
+					"$select": "id,isRead,receivedDateTime,internetMessageId",
+				}
+			)
 			return f"{self.mailbox_url}{INBOX_DELTA_URL_SUFFIX}?{query}"
 
 		try:
@@ -146,6 +152,9 @@ class GraphMailClient:
 				continue
 
 			message = {"id": message_id, "seen_status": "SEEN" if item.get("isRead") else "UNSEEN"}
+			# Delta links created before internetMessageId was selected do not return it.
+			if internet_message_id := item.get("internetMessageId"):
+				message["internet_message_id"] = get_string_between("<", internet_message_id, ">")
 			if cutoff:
 				if not item.get("receivedDateTime"):
 					raise GraphMailError(_("Graph returned a message without its received date."))

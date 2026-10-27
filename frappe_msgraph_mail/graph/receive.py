@@ -70,8 +70,12 @@ class GraphMailReceiver:
 				return has_more
 
 	def _receive_page(self, messages, deadline):
+		received_ids = self._received_message_ids(messages)
 		for index, message in enumerate(messages):
-			if self.account.email_sync_option != "UNSEEN" or message["seen_status"] != "SEEN":
+			is_wanted = self.account.email_sync_option != "UNSEEN" or message["seen_status"] != "SEEN"
+			# Delta also reports read/flag changes; skip the MIME download for known emails.
+			is_received = message.get("internet_message_id") in received_ids
+			if is_wanted and not is_received:
 				self.receive_message(message)
 				# Each message must be processed or durably stored before advancing the page.
 				frappe.db.commit()
@@ -79,6 +83,25 @@ class GraphMailReceiver:
 			if monotonic() >= deadline:
 				return messages[index + 1 :]
 		return []
+
+	def _received_message_ids(self, messages) -> set[str]:
+		message_ids = [
+			message["internet_message_id"] for message in messages if "internet_message_id" in message
+		]
+		if not message_ids:
+			return set()
+
+		return set(
+			frappe.get_all(
+				"Communication",
+				filters={
+					"email_account": self.account.name,
+					"sent_or_received": "Received",
+					"message_id": ("in", message_ids),
+				},
+				pluck="message_id",
+			)
+		)
 
 	def receive_message(self, message: dict, raw_message: bytes | None = None) -> bool:
 		try:
