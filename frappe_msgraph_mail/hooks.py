@@ -213,6 +213,9 @@ override_whitelisted_methods = {
 	"frappe.email.doctype.email_account.email_account.pull_emails": (
 		"frappe_msgraph_mail.overrides.email_account.pull_emails"
 	),
+	"frappe.email.doctype.email_queue.email_queue.retry_sending": (
+		"frappe_msgraph_mail.overrides.email_queue.retry_sending"
+	),
 }
 #
 # each overriding function accepts a `data` argument;

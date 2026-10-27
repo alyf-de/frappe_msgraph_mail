@@ -36,7 +36,7 @@ def get_custom_fields():
 				"default": "0",
 				"insert_after": "error",
 				"depends_on": "msgraph_delivery_uncertain",
-				"description": "Check Sent Items before clearing this field and retrying the email.",
+				"description": "Check Sent Items before using Retry Sending. Retry Sending clears this field.",
 			},
 		],
 	}

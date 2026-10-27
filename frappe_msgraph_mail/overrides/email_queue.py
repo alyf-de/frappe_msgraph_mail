@@ -2,8 +2,11 @@ from email.parser import BytesParser
 from email.policy import SMTP
 from email.utils import getaddresses, parseaddr
 
+import json
+
 import frappe
 from frappe import _
+from frappe.email.doctype.email_queue import email_queue
 from frappe.email.doctype.email_queue.email_queue import SendMailContext
 from frappe.utils import get_datetime, now_datetime
 
@@ -24,7 +27,7 @@ class GraphEmailQueueMixin:
 		self.reload()
 		if self.msgraph_delivery_uncertain:
 			self.update_status(status="Error", commit=True)
-			frappe.throw(_("Check Sent Items and clear Graph Delivery Uncertain before retrying this email."))
+			frappe.throw(_("Check Sent Items. Use Retry Sending only if this email was not delivered."))
 		if self.status == "Sending" or (not self.can_send_now() and not force_send):
 			return
 		if self.send_after and get_datetime(self.send_after) > now_datetime():
@@ -133,3 +136,18 @@ class GraphSendMailContext(SendMailContext):
 			self.queue_doc._defer_graph_send(retry_at, error=str(exc_val))
 			return True
 		return super().__exit__(exc_type, exc_val, exc_tb)
+
+
+@frappe.whitelist()
+def retry_sending(queues: str | list[str]):
+	if isinstance(queues, str):
+		queues = json.loads(queues)
+
+	email_queue.retry_sending(queues)
+	# Users cannot edit Email Queue, so Retry Sending confirms that an uncertain email was not delivered.
+	frappe.db.set_value(
+		"Email Queue",
+		{"name": ("in", queues), "status": "Not Sent"},
+		"msgraph_delivery_uncertain",
+		0,
+	)
