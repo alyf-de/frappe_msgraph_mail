@@ -126,6 +126,7 @@ class GraphSendMailContext(SendMailContext):
 			return
 		if exc_type and self.queue_doc.msgraph_delivery_uncertain:
 			self.queue_doc.update_status(status="Error", error=str(exc_val), commit=True)
+			self.notify_failed_email()
 			return
 		if isinstance(exc_val, GraphMailError) and exc_val.status_code == 429:
 			retry_at = GraphMailThrottle(self.email_account_doc.email_id).defer(exc_val.retry_after)

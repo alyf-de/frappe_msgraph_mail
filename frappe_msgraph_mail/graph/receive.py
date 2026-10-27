@@ -41,8 +41,15 @@ class GraphMailReceiver:
 			frappe.db.commit()
 			self.account.reload()
 			has_more = self._receive_pages()
+		except GraphMailError as error:
+			if error.status_code in (401, 403):
+				# Core disables the account and notifies System Managers after repeated failures.
+				self.account.handle_incoming_connect_error(description=str(error))
+			raise
 		finally:
 			lock.release()
+
+		self.account.set_failed_attempts_count(0)
 
 		if has_more:
 			frappe.enqueue(
@@ -120,7 +127,13 @@ class GraphMailReceiver:
 				raise
 			reason = frappe.get_traceback()
 			frappe.db.rollback()
-			self._store_failure(message, raw_message, reason)
+			failure = self._store_failure(message, raw_message, reason)
+			frappe.log_error(
+				title="Microsoft Graph email could not be processed",
+				message=reason,
+				reference_doctype="Unhandled Email",
+				reference_name=failure.name,
+			)
 			return False
 
 		frappe.db.delete("Unhandled Email", self._failure_filters(message))
@@ -157,6 +170,7 @@ class GraphMailReceiver:
 			}
 		)
 		failure.save(ignore_permissions=True)
+		return failure
 
 	def _failure_filters(self, message: dict) -> dict:
 		return {

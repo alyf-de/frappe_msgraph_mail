@@ -156,6 +156,7 @@ class TestGraphSend(UnitTestCase):
 				self.assertIsNone(queue.send_after)
 				self.assertEqual(queue.retry, 0)
 		self.cache.set_value.assert_not_called()
+		self.assertEqual(self.notify.call_count, 2)
 
 	def queue(self, *addresses):
 		queue = QueueStub()

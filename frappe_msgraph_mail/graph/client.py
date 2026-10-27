@@ -35,7 +35,10 @@ class GraphMailClient:
 		self.mailbox_url = f"{GRAPH_BASE_URL}/users/{quote(account.email_id, safe='')}"
 		self.token = account.get_access_token()
 		if not self.token:
-			frappe.throw(_("No OAuth access token is available. Authorize API access on the Email Account."))
+			raise GraphMailError(
+				_("No OAuth access token is available. Authorize API access on the Email Account."),
+				status_code=401,
+			)
 
 	def send(self, message: bytes):
 		try:

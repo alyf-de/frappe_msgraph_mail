@@ -20,6 +20,14 @@ class TestGraphMailClient(UnitTestCase):
 		self.account.get_access_token.return_value = "access-token"
 		self.get = self.enterContext(patch("frappe_msgraph_mail.graph.client.requests.get"))
 
+	def test_missing_token_is_an_auth_error(self):
+		self.account.get_access_token.return_value = None
+
+		with self.assertRaises(GraphMailError) as caught:
+			GraphMailClient(self.account)
+
+		self.assertEqual(caught.exception.status_code, 401)
+
 	def test_send_preserves_retry_after_for_queue_scheduling(self):
 		for value, expected in (("120", 120), ("0", 1), ("-1", None), ("invalid", None), (None, None)):
 			with self.subTest(value=value):

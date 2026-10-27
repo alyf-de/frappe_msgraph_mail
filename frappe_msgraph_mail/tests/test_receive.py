@@ -32,6 +32,7 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.inbound = self.enterContext(patch("frappe_msgraph_mail.graph.receive.InboundMail"))
 		self.mail = self.inbound.return_value
 		self.mail.flags.is_new_communication = True
+		self.log_error = self.enterContext(patch("frappe_msgraph_mail.graph.receive.frappe.log_error"))
 
 	def test_mime_error_is_stored_and_next_message_is_received(self):
 		self.client.get_mime.side_effect = [GraphMailError("HTTP 404", status_code=404), b"healthy"]
@@ -64,6 +65,27 @@ class TestGraphMailReceiver(UnitTestCase):
 
 		self.assert_failure_saved(mime=b"MIME\xff\x00")
 		self.assert_cursor_advanced()
+		self.log_error.assert_called_once()
+		self.assertEqual(self.log_error.call_args.kwargs["reference_doctype"], "Unhandled Email")
+		self.assertEqual(self.log_error.call_args.kwargs["reference_name"], self.failure.name)
+
+	def test_auth_error_counts_towards_disabling_account(self):
+		for status_code, counted in [(401, True), (403, True), (503, False)]:
+			with self.subTest(status_code=status_code):
+				self.account.handle_incoming_connect_error.reset_mock()
+				self.client.get_incoming_messages.side_effect = GraphMailError(
+					"Graph failed", status_code=status_code
+				)
+
+				with self.assertRaises(GraphMailError):
+					self.receiver.receive()
+
+				self.assertEqual(self.account.handle_incoming_connect_error.called, counted)
+
+	def test_successful_receive_resets_failed_attempts(self):
+		self.receiver.receive()
+
+		self.account.set_failed_attempts_count.assert_called_once_with(0)
 
 	def test_initial_sync_suppresses_auto_reply_and_forwarding(self):
 		self.account.enable_auto_reply = 1
