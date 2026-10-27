@@ -14,6 +14,8 @@ PULL_BATCH_SIZE = 25
 GRAPH_BASE_URL = "https://graph.microsoft.com/v1.0"
 INBOX_DELTA_URL_SUFFIX = "/mailFolders/inbox/messages/delta"
 REQUEST_TIMEOUT = (10, 30)
+# Graph rejects sendMail requests over 4 MB; the base64 body leaves about 3 MB for the MIME message.
+MAX_SEND_BODY_SIZE = 4 * 1024 * 1024
 
 
 class GraphMailError(frappe.ValidationError):
@@ -41,11 +43,19 @@ class GraphMailClient:
 			)
 
 	def send(self, message: bytes):
+		body = base64.b64encode(message)
+		if len(body) > MAX_SEND_BODY_SIZE:
+			raise GraphMailError(
+				_("The email is too large for Microsoft Graph ({0} MB, about 3 MB allowed).").format(
+					round(len(message) / 1024 / 1024, 1)
+				)
+			)
+
 		try:
 			response = requests.post(
 				f"{self.mailbox_url}/sendMail",
 				headers={**self._auth_headers(), "Content-Type": "text/plain"},
-				data=base64.b64encode(message),
+				data=body,
 				timeout=REQUEST_TIMEOUT,
 				allow_redirects=False,
 			)

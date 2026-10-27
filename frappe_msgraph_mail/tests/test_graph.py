@@ -28,6 +28,16 @@ class TestGraphMailClient(UnitTestCase):
 
 		self.assertEqual(caught.exception.status_code, 401)
 
+	def test_too_large_email_fails_before_request(self):
+		too_large = b"x" * (3 * 1024 * 1024 + 1)
+
+		with patch("frappe_msgraph_mail.graph.client.requests.post") as post:
+			with self.assertRaisesRegex(GraphMailError, "too large") as caught:
+				GraphMailClient(self.account).send(too_large)
+
+		post.assert_not_called()
+		self.assertFalse(caught.exception.uncertain)
+
 	def test_send_preserves_retry_after_for_queue_scheduling(self):
 		for value, expected in (("120", 120), ("0", 1), ("-1", None), ("invalid", None), (None, None)):
 			with self.subTest(value=value):

@@ -35,7 +35,7 @@ Incoming mail syncs the Inbox only. **Initial Sync Count** limits the first hist
 ### Limitations
 
 - **Inbox only.** No IMAP folders, no other mail folders through Graph in this app.
-- **Outgoing size.** Send uses one `sendMail` request with the full MIME body. Microsoft Graph limits MIME send size (about 4 MB per message). There is no large-attachment upload session.
+- **Outgoing size.** Send uses one `sendMail` request with the base64-encoded MIME body. Microsoft Graph limits this request to 4 MB, so an email including attachments can be about 3 MB. Larger emails fail before sending. There is no large-attachment upload session.
 - **Incoming size.** Each message is downloaded in one request (`/$value` RFC822). Very large mail can fail on timeout or Graph limits. There is no chunked download.
 
 ### License
