@@ -144,6 +144,17 @@ class TestGraphSend(UnitTestCase):
 		self.assertIsNone(queue.send_after)
 		self.cache.set_value.assert_not_called()
 
+	def test_connect_timeout_keeps_normal_retry_handling(self):
+		queue = self.queue()
+		self.post.side_effect = requests.ConnectTimeout()
+
+		with self.assertRaises(GraphMailError):
+			queue.send()
+
+		self.assertEqual(queue.msgraph_delivery_uncertain, 0)
+		self.assertEqual(queue.status, "Not Sent")
+		self.assertEqual(queue.retry, 1)
+
 	def test_uncertain_delivery_is_not_retried(self):
 		for failure in (self.response(503), requests.Timeout()):
 			with self.subTest(failure=failure):

@@ -59,10 +59,13 @@ class GraphMailClient:
 				timeout=REQUEST_TIMEOUT,
 				allow_redirects=False,
 			)
+		except requests.ConnectTimeout:
+			# The connection was never established, so Graph cannot have received the email.
+			raise GraphMailError(_("Could not connect to Microsoft Graph.")) from None
 		except requests.RequestException:
 			raise GraphMailError(
 				_(
-					"The Graph request failed. Check Sent Items before retrying; the email may have been accepted."
+					"The Graph request failed. Check Sent Items before using Retry Sending; the email may have been accepted."
 				),
 				uncertain=True,
 			) from None
