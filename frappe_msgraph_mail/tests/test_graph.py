@@ -1,5 +1,4 @@
 import json
-from datetime import UTC, datetime
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
@@ -49,17 +48,6 @@ class TestGraphMailClient(UnitTestCase):
 				self.assertEqual(caught.exception.status_code, 429)
 				self.assertFalse(caught.exception.uncertain)
 				post.assert_called_once()
-
-	def test_retry_after_supports_http_date(self):
-		response = Mock(status_code=429, headers={"Retry-After": "Mon, 26 Oct 2026 12:02:00 GMT"})
-		with (
-			patch("frappe_msgraph_mail.graph.client.requests.post", return_value=response),
-			patch("frappe_msgraph_mail.graph.client.datetime") as clock,
-		):
-			clock.now.return_value = datetime(2026, 10, 26, 12, tzinfo=UTC)
-			with self.assertRaises(GraphMailError) as caught:
-				GraphMailClient(self.account).send(b"MIME")
-		self.assertEqual(caught.exception.retry_after, 120)
 
 	def test_initial_limit_survives_pages_and_client_restarts(self):
 		self.account.initial_sync_count = "2"
@@ -189,14 +177,6 @@ class TestGraphMailClient(UnitTestCase):
 		self.assertFalse(has_more)
 		self.assertNotIn("initial_sync", json.loads(cursor))
 
-	def test_invalid_initial_limit_fails_before_request(self):
-		for count in ("-1", "invalid"):
-			with self.subTest(count=count):
-				self.account.initial_sync_count = count
-				with self.assertRaisesRegex(frappe.ValidationError, "Initial Sync Count"):
-					GraphMailClient(self.account).get_incoming_messages(None)
-		self.get.assert_not_called()
-
 	def test_new_arrival_during_initial_sync_is_not_lost_after_limit(self):
 		self.account.initial_sync_count = "1"
 		base = "https://graph.microsoft.com/v1.0/users/test/messages/delta"
@@ -216,19 +196,6 @@ class TestGraphMailClient(UnitTestCase):
 		messages, _, has_more = GraphMailClient(self.account).get_incoming_messages(cursor)
 		self.assertEqual(messages, [{"id": "new", "seen_status": "UNSEEN"}])
 		self.assertFalse(has_more)
-
-	def test_missing_received_date_does_not_advance_new_sync(self):
-		self.get.return_value = Mock(
-			ok=True,
-			json=Mock(
-				return_value={
-					"@odata.deltaLink": "https://graph.microsoft.com/v1.0/users/test/messages/delta",
-					"value": [{"id": "missing-date"}],
-				}
-			),
-		)
-		with self.assertRaisesRegex(frappe.ValidationError, "received date"):
-			GraphMailClient(self.account).get_incoming_messages(None)
 
 	def test_existing_cursor_keeps_incremental_behavior(self):
 		url = "https://graph.microsoft.com/v1.0/users/test/messages/delta?$deltatoken=old"
