@@ -22,6 +22,11 @@ class GraphMailError(frappe.ValidationError):
 		self.status_code = status_code
 		self.retry_after = retry_after
 
+	@property
+	def affects_mailbox(self) -> bool:
+		"""Network, auth, throttling and server errors hit every message, not just this one."""
+		return self.status_code is None or self.status_code in (401, 403, 429) or self.status_code >= 500
+
 
 class GraphMailClient:
 	def __init__(self, account):

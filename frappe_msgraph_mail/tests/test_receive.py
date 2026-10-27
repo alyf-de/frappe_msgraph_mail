@@ -34,7 +34,7 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.mail.flags.is_new_communication = True
 
 	def test_mime_error_is_stored_and_next_message_is_received(self):
-		self.client.get_mime.side_effect = [GraphMailError("HTTP 404"), b"healthy"]
+		self.client.get_mime.side_effect = [GraphMailError("HTTP 404", status_code=404), b"healthy"]
 
 		self.receiver.receive()
 
@@ -43,6 +43,19 @@ class TestGraphMailReceiver(UnitTestCase):
 		self.assert_failure_saved(mime=None)
 		self.assertIn("HTTP 404", self.failure.reason)
 		self.assert_cursor_advanced()
+
+	def test_mailbox_error_on_download_does_not_advance_cursor(self):
+		for status_code in [None, 401, 403, 429, 503]:
+			with self.subTest(status_code=status_code):
+				self.client.get_mime.reset_mock()
+				self.client.get_mime.side_effect = GraphMailError("Graph failed", status_code=status_code)
+
+				with self.assertRaises(GraphMailError):
+					self.receiver.receive()
+
+				self.client.get_mime.assert_called_once_with("bad")
+				self.failure.save.assert_not_called()
+				self.account.db_set.assert_not_called()
 
 	def test_processing_error_does_not_block_next_message(self):
 		self.mail.process.side_effect = [ValueError("Invalid document"), Mock()]
@@ -68,12 +81,12 @@ class TestGraphMailReceiver(UnitTestCase):
 		communication.send_email.assert_called_once_with(is_inbound_mail_communcation=True)
 
 	def test_initial_sync_failure_preserves_import_mode(self):
-		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
+		self.client.get_mime.side_effect = GraphMailError("HTTP 404", status_code=404)
 		self.receiver.receive_message({**self.messages[0], "initial_sync": True})
 		self.assertTrue(json.loads(self.failure.raw)["initial_sync"])
 
 	def test_failed_storage_does_not_advance_cursor(self):
-		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
+		self.client.get_mime.side_effect = GraphMailError("HTTP 404", status_code=404)
 		self.failure.save.side_effect = RuntimeError("Database unavailable")
 
 		with self.assertRaisesRegex(RuntimeError, "Database unavailable"):

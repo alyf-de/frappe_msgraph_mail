@@ -35,7 +35,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 			"next-page",
 			False,
 		)
-		self.client.get_mime.side_effect = [GraphMailError("HTTP 404"), self.mime("healthy")]
+		self.client.get_mime.side_effect = [GraphMailError("HTTP 404", status_code=404), self.mime("healthy")]
 		with patch("frappe_msgraph_mail.graph.receive.GraphMailClient", return_value=self.client):
 			self.account.receive()
 		frappe.db.commit()
@@ -83,7 +83,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		self.client.get_incoming_messages.assert_called_once_with("newer-cursor")
 
 	def test_download_retry_keeps_failure_until_success(self):
-		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
+		self.client.get_mime.side_effect = GraphMailError("HTTP 404", status_code=404)
 		self.assertFalse(self.receiver.receive_message(self.message))
 		frappe.db.commit()
 		failure = self.get_failure()
@@ -134,7 +134,7 @@ class TestUnhandledGraphEmail(IntegrationTestCase):
 		raw = b"MIME\xff\x00"
 		self.receiver._store_failure(self.message, raw, "processing failed")
 		frappe.db.commit()
-		self.client.get_mime.side_effect = GraphMailError("HTTP 404")
+		self.client.get_mime.side_effect = GraphMailError("HTTP 404", status_code=404)
 
 		self.assertFalse(self.receiver.receive_message(self.message))
 

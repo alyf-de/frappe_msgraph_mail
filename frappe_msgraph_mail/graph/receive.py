@@ -6,7 +6,7 @@ import frappe
 from frappe.email.receive import InboundMail, SentEmailInInboxError
 from rq.timeouts import JobTimeoutException
 
-from frappe_msgraph_mail.graph.client import GraphMailClient
+from frappe_msgraph_mail.graph.client import GraphMailClient, GraphMailError
 
 UNHANDLED_GRAPH_UID = "Microsoft Graph"
 RECEIVE_TIME_BUDGET = 60
@@ -91,7 +91,10 @@ class GraphMailReceiver:
 			frappe.db.rollback()
 		except JobTimeoutException:
 			raise
-		except Exception:
+		except Exception as error:
+			# Keep the cursor so the next run retries instead of parking every message as unhandled.
+			if isinstance(error, GraphMailError) and error.affects_mailbox:
+				raise
 			reason = frappe.get_traceback()
 			frappe.db.rollback()
 			self._store_failure(message, raw_message, reason)
