@@ -205,6 +205,44 @@ class TestGraphMailClient(UnitTestCase):
 		)
 		self.assertEqual(messages, [{"id": "message", "seen_status": "UNSEEN"}])
 
+	def test_expired_cursor_restarts_delta_and_keeps_new_messages(self):
+		expired = "https://graph.microsoft.com/v1.0/users/test/messages/delta?$deltatoken=expired"
+		fresh = "https://graph.microsoft.com/v1.0/users/test/messages/delta?$deltatoken=fresh"
+		self.get.side_effect = [
+			Mock(ok=False, status_code=410, headers={}),
+			self.response(
+				{
+					"@odata.deltaLink": fresh,
+					"value": [
+						{"id": "old", "receivedDateTime": "2020-01-01T00:00:00Z"},
+						{"id": "missed", "receivedDateTime": "2026-06-01T00:00:00Z"},
+					],
+				}
+			),
+		]
+		cursor = json.dumps({"version": 1, "url": expired, "received_after": "2026-01-01T00:00:00+00:00"})
+
+		messages, cursor, has_more = GraphMailClient(self.account).get_incoming_messages(cursor)
+
+		self.assertEqual(messages, [{"id": "missed", "seen_status": "UNSEEN"}])
+		self.assertFalse(has_more)
+		self.assertEqual(json.loads(cursor)["url"], fresh)
+		self.assertIn(INBOX_DELTA_URL_SUFFIX, self.get.call_args_list[1].args[0])
+
+	def test_expired_cursor_without_cutoff_does_not_import_the_inbox(self):
+		url = "https://graph.microsoft.com/v1.0/users/test/messages/delta?$deltatoken=expired"
+		self.get.side_effect = [
+			Mock(ok=False, status_code=410, headers={}),
+			self.response({"@odata.deltaLink": url, "value": [{"id": "old"}]}),
+		]
+
+		messages, cursor, _ = GraphMailClient(self.account).get_incoming_messages(
+			json.dumps({"version": 1, "url": url})
+		)
+
+		self.assertEqual(messages, [])
+		self.assertIn("received_after", json.loads(cursor))
+
 	def test_rejects_a_cursor_outside_graph(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "unexpected"):
 			GraphMailClient(self.account).get_incoming_messages(

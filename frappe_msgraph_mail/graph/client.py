@@ -76,7 +76,12 @@ class GraphMailClient:
 		if pending := state.pop("pending", None):
 			return pending["messages"], json.dumps(state), pending["has_more"]
 
-		page = self._get_json(state.get("url") or self._initial_sync_url())
+		try:
+			page = self._get_json(state.get("url") or self._initial_sync_url())
+		except GraphMailError as error:
+			if error.status_code != 410 or "url" not in state:
+				raise
+			page = self._restart_expired_delta(state)
 		next_url = page.get("@odata.nextLink") or page.get("@odata.deltaLink")
 		if not next_url:
 			raise GraphMailError(_("Graph returned no synchronization cursor."))
@@ -91,6 +96,13 @@ class GraphMailClient:
 			state.pop("initial_sync", None)
 		state["url"] = next_url
 		return messages, json.dumps(state), has_more
+
+	def _restart_expired_delta(self, state: dict) -> dict:
+		# Graph expired the delta token. A new delta round lists the whole Inbox again: messages
+		# received before the cutoff are skipped and known ones are deduplicated by Message-ID.
+		# Cursors from before the cutoff existed restart at now instead of importing the Inbox.
+		state.setdefault("received_after", datetime.now(UTC).isoformat())
+		return self._get_json(self._initial_sync_url())
 
 	def _initial_sync_state(self) -> dict:
 		return {
@@ -206,9 +218,6 @@ class GraphMailClient:
 		messages = {
 			401: _("Graph rejected the OAuth token (401). Authorize the Email Account again."),
 			403: _("Graph denied access (403). Check {0} permission and mailbox access.").format(permission),
-			410: _(
-				"The Graph synchronization cursor has expired. Clear Graph Incoming Sync Cursor and pull again."
-			),
 			429: _("Graph rate limit reached (429). Wait before trying again."),
 		}
 		return messages.get(status_code)
