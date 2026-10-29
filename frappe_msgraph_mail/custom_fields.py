@@ -1,9 +1,12 @@
+from frappe import _
+
+
 def get_custom_fields():
 	return {
 		"Email Account": [
 			{
 				"fieldname": "msgraph_transport",
-				"label": "Mail Transport",
+				"label": _("Mail Transport"),
 				"fieldtype": "Select",
 				"options": "SMTP\nMicrosoft Graph",
 				"default": "SMTP",
@@ -31,12 +34,14 @@ def get_custom_fields():
 			},
 			{
 				"fieldname": "msgraph_delivery_uncertain",
-				"label": "Graph Delivery Uncertain",
+				"label": _("Graph Delivery Uncertain"),
 				"fieldtype": "Check",
 				"default": "0",
 				"insert_after": "error",
 				"depends_on": "msgraph_delivery_uncertain",
-				"description": "Check Sent Items before using Retry Sending. Retry Sending clears this field.",
+				"description": _(
+					"Check Sent Items before using Retry Sending. Retry Sending clears this field."
+				),
 			},
 		],
 	}

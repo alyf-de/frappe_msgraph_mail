@@ -1,0 +1,128 @@
+# German translations for Frappe Msgraph Mail.
+# Copyright (C) 2026 Alyf GmbH
+# This file is distributed under the same license as the Frappe Msgraph Mail project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Frappe Msgraph Mail VERSION\n"
+"Report-Msgid-Bugs-To: hallo@alyf.de\n"
+"POT-Creation-Date: 2026-10-29 08:33+0053\n"
+"PO-Revision-Date: 2026-10-29 08:33+0053\n"
+"Last-Translator: hallo@alyf.de\n"
+"Language: de\n"
+"Language-Team: hallo@alyf.de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: frappe_msgraph_mail/custom_fields.py:42
+msgid "Check Sent Items before using Retry Sending. Retry Sending clears this field."
+msgstr "Prüfen Sie die gesendeten Elemente, bevor Sie „Senden erneut versuchen“ verwenden. „Senden erneut versuchen“ setzt dieses Feld zurück."
+
+#: frappe_msgraph_mail/overrides/email_queue.py:30
+msgid "Check Sent Items. Use Retry Sending only if this email was not delivered."
+msgstr "Prüfen Sie die gesendeten Elemente. Verwenden Sie „Senden erneut versuchen“ nur, wenn diese E-Mail nicht zugestellt wurde."
+
+#: frappe_msgraph_mail/graph/client.py:62
+msgid "Could not connect to Microsoft Graph."
+msgstr "Verbindung zu Microsoft Graph fehlgeschlagen."
+
+#: frappe_msgraph_mail/public/js/unhandled_email.js:8
+msgid "Email processed successfully."
+msgstr "E-Mail erfolgreich verarbeitet."
+
+#: frappe_msgraph_mail/overrides/email_account.py:63
+msgid "Emails are already being pulled from this account."
+msgstr "Es werden bereits E-Mails von diesem Konto abgerufen."
+
+#: frappe_msgraph_mail/overrides/unhandled_email.py:23
+msgid "Enable Microsoft Graph incoming email on this Email Account before retrying."
+msgstr "Aktivieren Sie eingehende E-Mails über Microsoft Graph in diesem E-Mail-Konto, bevor Sie es erneut versuchen."
+
+#: frappe_msgraph_mail/custom_fields.py:37
+msgid "Graph Delivery Uncertain"
+msgstr "Graph-Zustellung unklar"
+
+#: frappe_msgraph_mail/graph/client.py:220
+msgid "Graph denied access (403). Check {0} permission and mailbox access."
+msgstr "Graph hat den Zugriff verweigert (403). Prüfen Sie die Berechtigung {0} und den Zugriff auf das Postfach."
+
+#: frappe_msgraph_mail/graph/client.py:221
+msgid "Graph rate limit reached (429). Wait before trying again."
+msgstr "Graph-Ratenlimit erreicht (429). Warten Sie, bevor Sie es erneut versuchen."
+
+#: frappe_msgraph_mail/graph/client.py:219
+msgid "Graph rejected the OAuth token (401). Authorize the Email Account again."
+msgstr "Graph hat das OAuth-Token abgelehnt (401). Autorisieren Sie das E-Mail-Konto erneut."
+
+#: frappe_msgraph_mail/graph/client.py:194
+msgid "Graph request failed (HTTP {0})."
+msgstr "Graph-Anfrage fehlgeschlagen (HTTP {0})."
+
+#: frappe_msgraph_mail/graph/client.py:215
+msgid "Graph returned an unexpected email synchronization URL."
+msgstr "Graph hat eine unerwartete URL für die E-Mail-Synchronisierung zurückgegeben."
+
+#: frappe_msgraph_mail/graph/client.py:87
+msgid "Graph returned no synchronization cursor."
+msgstr "Graph hat keinen Synchronisierungs-Cursor zurückgegeben."
+
+#: frappe_msgraph_mail/public/js/email_account.js:19
+msgid "Import up to this many recent emails on first sync (unread only for UNSEEN). Historical emails do not trigger auto-replies, forwarding, or Append To. New arrivals use the normal account settings."
+msgstr "Bei der ersten Synchronisation werden bis zu so viele aktuelle E-Mails importiert (bei UNSEEN nur ungelesene). Ältere E-Mails lösen keine automatischen Antworten, Weiterleitungen oder „Anhängen an“ aus. Neu eingehende E-Mails nutzen die normalen Kontoeinstellungen."
+
+#: frappe_msgraph_mail/custom_fields.py:9
+msgid "Mail Transport"
+msgstr "Mail-Transport"
+
+#: frappe_msgraph_mail/graph/client.py:39
+msgid "No OAuth access token is available. Authorize API access on the Email Account."
+msgstr "Kein OAuth-Zugriffstoken vorhanden. Autorisieren Sie den API-Zugriff im E-Mail-Konto."
+
+#: frappe_msgraph_mail/overrides/email_queue.py:71
+msgid "Recreate this email queue entry so its To, Cc and Bcc recipients can be preserved."
+msgstr "Erstellen Sie diesen Eintrag in der E-Mail-Queue neu, damit die An-, Cc- und Bcc-Empfänger erhalten bleiben."
+
+#: frappe_msgraph_mail/public/js/unhandled_email.js:4
+msgid "Retry Email"
+msgstr "E-Mail erneut verarbeiten"
+
+#: frappe_msgraph_mail/public/js/unhandled_email.js:14
+msgid "Retry failed. See Reason for details."
+msgstr "Erneuter Versuch fehlgeschlagen. Details siehe „Grund“."
+
+#: frappe_msgraph_mail/overrides/email_account.py:42
+msgid "Select OAuth and a Microsoft Graph Connected App on the Email Account."
+msgstr "Wählen Sie im E-Mail-Konto OAuth und eine verbundene Anwendung für Microsoft Graph aus."
+
+#: frappe_msgraph_mail/overrides/email_account.py:44
+msgid "Select the Connected User for OAuth authentication."
+msgstr "Wählen Sie den verbundenen Benutzer für die OAuth-Authentifizierung aus."
+
+#: frappe_msgraph_mail/graph/client.py:65
+msgid "The Graph request failed. Check Sent Items before using Retry Sending; the email may have been accepted."
+msgstr "Die Graph-Anfrage ist fehlgeschlagen. Prüfen Sie die gesendeten Elemente, bevor Sie „Senden erneut versuchen“ verwenden. Die E-Mail wurde möglicherweise bereits angenommen."
+
+#: frappe_msgraph_mail/graph/client.py:181
+msgid "The Graph request for incoming email failed."
+msgstr "Die Graph-Anfrage für eingehende E-Mails ist fehlgeschlagen."
+
+#: frappe_msgraph_mail/graph/client.py:47
+msgid "The email is too large for Microsoft Graph ({0} MB, about 3 MB allowed)."
+msgstr "Die E-Mail ist zu groß für Microsoft Graph ({0} MB, erlaubt sind etwa 3 MB)."
+
+#: frappe_msgraph_mail/overrides/unhandled_email.py:18
+msgid "This is not a Microsoft Graph email."
+msgstr "Dies ist keine Microsoft-Graph-E-Mail."
+
+#: frappe_msgraph_mail/public/js/email_account.js:22
+msgid "Total number of emails to sync in initial sync process"
+msgstr "Gesamtzahl der im ersten Synchronisierungsprozess zu synchronisierenden E-Mails"
+
+#: frappe_msgraph_mail/overrides/unhandled_email.py:27
+msgid "Unsupported Microsoft Graph email retry format."
+msgstr "Nicht unterstütztes Format für den erneuten Versuch einer Microsoft-Graph-E-Mail."
+

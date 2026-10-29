@@ -1,0 +1,126 @@
+# Translations template for Frappe Msgraph Mail.
+# Copyright (C) 2026 Alyf GmbH
+# This file is distributed under the same license as the Frappe Msgraph Mail project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Frappe Msgraph Mail VERSION\n"
+"Report-Msgid-Bugs-To: hallo@alyf.de\n"
+"POT-Creation-Date: 2026-10-29 08:33+0053\n"
+"PO-Revision-Date: 2026-10-29 08:33+0053\n"
+"Last-Translator: hallo@alyf.de\n"
+"Language-Team: hallo@alyf.de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.16.0\n"
+
+#: frappe_msgraph_mail/custom_fields.py:42
+msgid "Check Sent Items before using Retry Sending. Retry Sending clears this field."
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/email_queue.py:30
+msgid "Check Sent Items. Use Retry Sending only if this email was not delivered."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:62
+msgid "Could not connect to Microsoft Graph."
+msgstr ""
+
+#: frappe_msgraph_mail/public/js/unhandled_email.js:8
+msgid "Email processed successfully."
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/email_account.py:63
+msgid "Emails are already being pulled from this account."
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/unhandled_email.py:23
+msgid "Enable Microsoft Graph incoming email on this Email Account before retrying."
+msgstr ""
+
+#: frappe_msgraph_mail/custom_fields.py:37
+msgid "Graph Delivery Uncertain"
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:220
+msgid "Graph denied access (403). Check {0} permission and mailbox access."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:221
+msgid "Graph rate limit reached (429). Wait before trying again."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:219
+msgid "Graph rejected the OAuth token (401). Authorize the Email Account again."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:194
+msgid "Graph request failed (HTTP {0})."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:215
+msgid "Graph returned an unexpected email synchronization URL."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:87
+msgid "Graph returned no synchronization cursor."
+msgstr ""
+
+#: frappe_msgraph_mail/public/js/email_account.js:19
+msgid "Import up to this many recent emails on first sync (unread only for UNSEEN). Historical emails do not trigger auto-replies, forwarding, or Append To. New arrivals use the normal account settings."
+msgstr ""
+
+#: frappe_msgraph_mail/custom_fields.py:9
+msgid "Mail Transport"
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:39
+msgid "No OAuth access token is available. Authorize API access on the Email Account."
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/email_queue.py:71
+msgid "Recreate this email queue entry so its To, Cc and Bcc recipients can be preserved."
+msgstr ""
+
+#: frappe_msgraph_mail/public/js/unhandled_email.js:4
+msgid "Retry Email"
+msgstr ""
+
+#: frappe_msgraph_mail/public/js/unhandled_email.js:14
+msgid "Retry failed. See Reason for details."
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/email_account.py:42
+msgid "Select OAuth and a Microsoft Graph Connected App on the Email Account."
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/email_account.py:44
+msgid "Select the Connected User for OAuth authentication."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:65
+msgid "The Graph request failed. Check Sent Items before using Retry Sending; the email may have been accepted."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:181
+msgid "The Graph request for incoming email failed."
+msgstr ""
+
+#: frappe_msgraph_mail/graph/client.py:47
+msgid "The email is too large for Microsoft Graph ({0} MB, about 3 MB allowed)."
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/unhandled_email.py:18
+msgid "This is not a Microsoft Graph email."
+msgstr ""
+
+#: frappe_msgraph_mail/public/js/email_account.js:22
+msgid "Total number of emails to sync in initial sync process"
+msgstr ""
+
+#: frappe_msgraph_mail/overrides/unhandled_email.py:27
+msgid "Unsupported Microsoft Graph email retry format."
+msgstr ""
+
