@@ -152,7 +152,9 @@ class GraphMailClient:
 			# Delta links created before internetMessageId was selected do not return it.
 			if internet_message_id := item.get("internetMessageId"):
 				message["internet_message_id"] = get_string_between("<", internet_message_id, ">")
-			if cutoff and datetime.fromisoformat(item["receivedDateTime"]) < cutoff:
+			# Graph can leave it out, e.g. for an item that only changed
+			received = item.get("receivedDateTime")
+			if cutoff and received and datetime.fromisoformat(received) < cutoff:
 				message["initial_sync"] = True
 			messages.append(message)
 		return messages

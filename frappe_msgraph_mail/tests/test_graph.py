@@ -150,6 +150,18 @@ class TestGraphMailClient(UnitTestCase):
 		query = parse_qs(urlparse(self.get.call_args.args[0]).query)
 		self.assertIn("internetMessageId", query["$select"][0].split(","))
 
+	def test_delta_item_without_received_date_is_kept(self):
+		delta_link = "https://graph.microsoft.com/v1.0/users/sender@example.com/messages/delta"
+		delta = Mock(ok=True)
+		# Graph can leave out receivedDateTime, e.g. for an item that only changed
+		delta.json.return_value = {"@odata.deltaLink": delta_link, "value": [{"id": "message-id"}]}
+		self.get.return_value = delta
+		cursor = json.dumps({"url": delta_link, "received_after": "2026-01-01T00:00:00+00:00"})
+
+		messages, _cursor, _has_more = GraphMailClient(self.account).get_incoming_messages(cursor)
+
+		self.assertEqual(messages, [{"id": "message-id", "seen_status": "UNSEEN"}])
+
 	def test_next_link_means_more_pages(self):
 		next_link = "https://graph.microsoft.com/v1.0/users/sender@example.com/messages/delta?$skiptoken=next"
 		delta = Mock(ok=True)
