@@ -20,6 +20,8 @@ GRAPH_MAILBOX_URL = "https://graph.microsoft.com/v1.0/users/graph-core%40example
 class TestFrappeEntryPoints(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
+		# Core caches outgoing accounts per process; deleting an account does not clear it.
+		frappe.local.outgoing_email_account = {}
 		self.addCleanup(self.cleanup_records)
 		self.connected_app = frappe.get_doc(
 			{"doctype": "Connected App", "provider_name": "Graph " + frappe.generate_hash(length=10)}
@@ -136,6 +138,7 @@ class TestFrappeEntryPoints(IntegrationTestCase):
 			frappe.delete_doc("Token Cache", name, force=True)
 		frappe.delete_doc("Connected App", self.connected_app.name, force=True)
 		frappe.db.commit()
+		frappe.local.outgoing_email_account = {}
 
 
 def save_like_a_user(account):
