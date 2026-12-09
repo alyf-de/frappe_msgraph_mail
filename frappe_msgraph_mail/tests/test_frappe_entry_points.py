@@ -20,8 +20,6 @@ GRAPH_MAILBOX_URL = "https://graph.microsoft.com/v1.0/users/graph-core%40example
 class TestFrappeEntryPoints(IntegrationTestCase):
 	def setUp(self):
 		super().setUp()
-		# Core caches outgoing accounts per process; deleting an account does not clear it.
-		frappe.local.outgoing_email_account = {}
 		self.addCleanup(self.cleanup_records)
 		self.connected_app = frappe.get_doc(
 			{"doctype": "Connected App", "provider_name": "Graph " + frappe.generate_hash(length=10)}
@@ -62,12 +60,15 @@ class TestFrappeEntryPoints(IntegrationTestCase):
 		self.assertEqual(self.account.auth_method, "OAuth")
 
 	def test_sendmail_is_delivered_through_graph_by_the_scheduler(self):
+		# Frappe drops ".invalid" recipients because they can never be delivered.
 		frappe.sendmail(
-			recipients=["to@example.invalid"],
-			cc=["cc@example.invalid"],
+			recipients=["to@example.com"],
+			cc=["cc@example.com"],
 			sender=self.account.email_id,
 			subject="Graph core send",
 			message="Hello",
+			# Inlining email CSS needs built assets, which CI may skip.
+			add_css=False,
 		)
 		queue_name = frappe.db.get_value("Email Queue", {"email_account": self.account.name})
 		# flush() skips emails younger than its undo window.
@@ -108,8 +109,8 @@ class TestFrappeEntryPoints(IntegrationTestCase):
 			message_from_bytes(base64.b64decode(call.kwargs["data"])) for call in post.call_args_list
 		)
 		self.assertEqual(first["Subject"], "Graph core send")
-		self.assertEqual({first["To"], second["To"]}, {"to@example.invalid", None})
-		self.assertEqual({first["Cc"], second["Cc"]}, {None, "cc@example.invalid"})
+		self.assertEqual({first["To"], second["To"]}, {"to@example.com", None})
+		self.assertEqual({first["Cc"], second["Cc"]}, {None, "cc@example.com"})
 
 	def test_scheduler_pull_creates_communication(self):
 		with patch("frappe.email.doctype.email_account.email_account.enqueue") as enqueue:
@@ -138,7 +139,6 @@ class TestFrappeEntryPoints(IntegrationTestCase):
 			frappe.delete_doc("Token Cache", name, force=True)
 		frappe.delete_doc("Connected App", self.connected_app.name, force=True)
 		frappe.db.commit()
-		frappe.local.outgoing_email_account = {}
 
 
 def save_like_a_user(account):
